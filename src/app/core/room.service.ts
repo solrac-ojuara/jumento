@@ -1,0 +1,124 @@
+import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { io, type Socket } from 'socket.io-client';
+import type { PublicRoom } from './room.models';
+
+const STORAGE_KEY = 'jumento.room-session';
+
+interface StoredSession {
+  code: string;
+  token: string;
+}
+
+interface JoinResponse {
+  ok: boolean;
+  error?: string;
+  playerId?: string;
+  token?: string;
+  room?: PublicRoom;
+}
+
+@Injectable({ providedIn: 'root' })
+export class RoomService {
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private socket?: Socket;
+
+  readonly room = signal<PublicRoom | null>(null);
+  readonly playerId = signal<string | null>(null);
+  readonly connected = signal(false);
+
+  readonly me = computed(() => this.room()?.players.find((p) => p.id === this.playerId()) ?? null);
+  readonly isHost = computed(() => !!this.room() && this.room()!.hostId === this.playerId());
+
+  async create(nickname: string): Promise<void> {
+    this.apply(await this.request('room:create', { nickname }));
+  }
+
+  async join(code: string, nickname: string): Promise<void> {
+    this.apply(await this.request('room:join', { code, nickname }));
+  }
+
+  /** Tenta voltar à sala guardada; devolve false se não houver sessão válida para esse código. */
+  async resume(code: string): Promise<boolean> {
+    if (this.room()?.code === code) return true;
+    const stored = this.readStored();
+    if (!stored || stored.code !== code) return false;
+    try {
+      this.apply(await this.request('room:resume', stored));
+      return true;
+    } catch {
+      this.clearStored();
+      return false;
+    }
+  }
+
+  async setReady(ready: boolean): Promise<void> {
+    await this.request('room:ready', { ready });
+  }
+
+  async start(): Promise<void> {
+    await this.request('room:start', {});
+  }
+
+  /** Só funciona com o servidor em modo GAME_DEBUG: simula a jogada da vez. */
+  async debugPlay(): Promise<void> {
+    await this.request('debug:play', {});
+  }
+
+  async leave(): Promise<void> {
+    try {
+      await this.request('room:leave', {});
+    } finally {
+      this.clearStored();
+      this.room.set(null);
+      this.playerId.set(null);
+    }
+  }
+
+  private apply(response: JoinResponse): void {
+    this.playerId.set(response.playerId ?? null);
+    this.room.set(response.room ?? null);
+    if (response.room && response.token) {
+      this.writeStored({ code: response.room.code, token: response.token });
+    }
+  }
+
+  private async request(event: string, payload: object): Promise<JoinResponse> {
+    const response: JoinResponse = await this.ensureSocket().emitWithAck(event, payload);
+    if (!response.ok) throw new Error(response.error ?? 'Erro desconhecido.');
+    return response;
+  }
+
+  private ensureSocket(): Socket {
+    if (!this.isBrowser) throw new Error('Ligação disponível apenas no navegador.');
+    if (this.socket) return this.socket;
+    const socket = io({ transports: ['websocket', 'polling'] });
+    socket.on('connect', () => {
+      this.connected.set(true);
+      // Reconexão automática do socket: recupera o lugar na sala com o token guardado.
+      const stored = this.readStored();
+      if (stored && this.room()) socket.emit('room:resume', stored, (r: JoinResponse) => r.ok && this.apply(r));
+    });
+    socket.on('disconnect', () => this.connected.set(false));
+    socket.on('room:state', (room: PublicRoom) => this.room.set(room));
+    this.socket = socket;
+    return socket;
+  }
+
+  private readStored(): StoredSession | null {
+    if (!this.isBrowser) return null;
+    try {
+      return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null');
+    } catch {
+      return null;
+    }
+  }
+
+  private writeStored(value: StoredSession): void {
+    if (this.isBrowser) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+  }
+
+  private clearStored(): void {
+    if (this.isBrowser) sessionStorage.removeItem(STORAGE_KEY);
+  }
+}

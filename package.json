@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "start": "ng serve --proxy-config proxy.conf.json",
+    "server": "node --watch server/index.ts",
+    "test:server": "node --test server/rooms.test.ts",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
@@ -33,6 +35,8 @@
     "@angular/ssr": "^20.3.9",
     "express": "^5.1.0",
     "rxjs": "~7.8.0",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
     "tslib": "^2.3.0"
   },
   "devDependencies": {

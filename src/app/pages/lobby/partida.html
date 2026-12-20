@@ -1,0 +1,45 @@
+<main class="partida">
+  <app-tabuleiro class="area-tabuleiro" [board]="room().board" [players]="room().players" [turnPlayerId]="room().turnPlayerId" />
+
+  <aside class="lateral" aria-label="Estado da partida">
+    <section class="vez" aria-live="polite">
+      <span class="rotulo">Jogador da vez</span>
+      @if (turn(); as t) {
+        <div class="vez-jogador">
+          <span class="cor" [style.background]="colors[t.avatar % colors.length]"></span>
+          <strong>{{ t.nickname }}</strong>
+        </div>
+        @if (myTurn()) { <span class="sua-vez">É a sua vez!</span> }
+      }
+    </section>
+
+    <section>
+      <h2>Jogadores</h2>
+      <ul class="jogadores">
+        @for (p of room().players; track p.id) {
+          <li [class.ativo]="p.id === room().turnPlayerId" [class.offline]="!p.connected">
+            <span class="cor" [style.background]="colors[p.avatar % colors.length]"></span>
+            <span class="nome">
+              {{ p.nickname }}
+              @if (p.id === rooms.playerId()) { <em>(você)</em> }
+            </span>
+            <span class="casa-atual">{{ p.position === 0 ? 'Largada' : 'Casa ' + p.position }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="historico">
+      <h2>Acontecimentos</h2>
+      <ol>
+        @for (e of log(); track e.id) {
+          <li>{{ e.text }}</li>
+        }
+      </ol>
+    </section>
+
+    <button type="button" class="btn-dev" (click)="play()" title="Apenas com o servidor em GAME_DEBUG=1">
+      Simular jogada (dev)
+    </button>
+  </aside>
+</main>

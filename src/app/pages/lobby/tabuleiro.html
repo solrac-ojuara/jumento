@@ -1,0 +1,36 @@
+<div
+  class="tabuleiro"
+  [style.--cols]="cols()"
+  [style.--rows]="rows()"
+  [style.width.px]="boardSize().w"
+  [style.height.px]="boardSize().h"
+  role="img"
+  aria-label="Tabuleiro do jogo"
+>
+  @for (cell of cells(); track cell.index) {
+    <div
+      class="casa"
+      [class.largada]="cell.index === 0"
+      [class.chegada]="cell.index === 40"
+      [attr.data-tipo]="cell.type"
+      [style.grid-column]="cell.col"
+      [style.grid-row]="cell.row"
+      [title]="cell.index === 0 ? 'Largada' : cell.index === 40 ? 'Chegada' : cell.label + ' ' + cell.index"
+    >
+      <span class="num">{{ cell.index === 0 ? 'Largada' : cell.index === 40 ? 'Chegada' : cell.index }}</span>
+      @if (cell.icon && cell.index !== 0 && cell.index !== 40) { <span class="icone">{{ cell.icon }}</span> }
+    </div>
+  }
+
+  @for (pin of pins(); track pin.player.id) {
+    <span
+      class="pino"
+      [class.da-vez]="pin.player.id === turnPlayerId()"
+      [class.offline]="!pin.player.connected"
+      [style.left.%]="pin.left"
+      [style.top.%]="pin.top"
+      [style.background]="colors[pin.player.avatar % colors.length]"
+      [title]="pin.player.nickname"
+    ></span>
+  }
+</div>

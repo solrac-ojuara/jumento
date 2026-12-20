@@ -1,0 +1,65 @@
+@if (!loading() && rooms.room()?.phase === 'playing') {
+  <app-partida />
+} @else {
+<main class="lobby">
+  @if (loading()) {
+    <p class="status">A ligar à sala…</p>
+  } @else if (rooms.room(); as room) {
+    <header>
+      <h1>Sala de espera</h1>
+      <div class="code-box">
+        <span class="code-label">Código da sala</span>
+        <strong class="code">{{ room.code }}</strong>
+        <button type="button" class="btn btn-secondary" (click)="copyLink()">
+          {{ copied() ? 'Link copiado!' : 'Copiar link' }}
+        </button>
+      </div>
+    </header>
+
+    <ul class="players" aria-label="Jogadores">
+      @for (player of room.players; track player.id) {
+        <li class="player" [class.offline]="!player.connected">
+          <span class="avatar" [attr.data-avatar]="player.avatar" aria-hidden="true">
+            {{ player.nickname.charAt(0).toUpperCase() }}
+          </span>
+          <span class="name">
+            {{ player.nickname }}
+            @if (player.id === rooms.playerId()) { <em>(você)</em> }
+          </span>
+          @if (player.id === room.hostId) {
+            <span class="tag">Anfitrião</span>
+          } @else if (!player.connected) {
+            <span class="tag">Offline</span>
+          } @else {
+            <span class="tag" [class.ready]="player.ready">{{ player.ready ? 'Pronto' : 'A aguardar' }}</span>
+          }
+        </li>
+      }
+      @for (slot of slots(); track $index) {
+        <li class="player empty"><span class="avatar" aria-hidden="true">?</span><span class="name">Vaga livre</span></li>
+      }
+    </ul>
+
+    @if (room.phase === 'lobby') {
+      <p class="hint">{{ minPlayers }} a {{ maxPlayers }} jogadores. Partilhe o código ou o link com os seus amigos.</p>
+
+      <div class="actions">
+        @if (rooms.isHost()) {
+          <button type="button" class="btn btn-primary" [disabled]="!!missing()" (click)="start()">
+            Iniciar partida
+          </button>
+          @if (missing()) { <p class="hint">{{ missing() }}</p> }
+        } @else {
+          <button type="button" class="btn btn-primary" (click)="toggleReady()">
+            {{ rooms.me()?.ready ? 'Cancelar pronto' : 'Estou pronto!' }}
+          </button>
+        }
+        <button type="button" class="btn btn-ghost" (click)="leave()">Sair da sala</button>
+      </div>
+    }
+
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (!rooms.connected()) { <p class="error" role="status">Ligação perdida. A tentar reconectar…</p> }
+  }
+</main>
+}

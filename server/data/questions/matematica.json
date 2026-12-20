@@ -1,0 +1,31 @@
+[
+  { "id": "mat-01", "category": "matematica", "difficulty": "facil", "text": "Quanto é 7 × 8?", "options": ["54", "56", "63", "48"], "correctIndex": 1, "explanation": "7 × 8 = 56." },
+  { "id": "mat-02", "category": "matematica", "difficulty": "facil", "text": "Quanto é a metade de 150?", "options": ["50", "65", "75", "85"], "correctIndex": 2, "explanation": "150 ÷ 2 = 75." },
+  { "id": "mat-03", "category": "matematica", "difficulty": "facil", "text": "Quantos lados tem um hexágono?", "options": ["5", "7", "8", "6"], "correctIndex": 3, "explanation": "Hexa significa seis." },
+  { "id": "mat-04", "category": "matematica", "difficulty": "facil", "text": "Quanto é 15 + 27?", "options": ["42", "32", "43", "52"], "correctIndex": 0, "explanation": "15 + 27 = 42." },
+  { "id": "mat-05", "category": "matematica", "difficulty": "facil", "text": "Quanto é 10% de 200?", "options": ["10", "20", "2", "40"], "correctIndex": 1, "explanation": "200 × 0,10 = 20." },
+  { "id": "mat-06", "category": "matematica", "difficulty": "facil", "text": "Qual é o resultado de 9²?", "options": ["18", "72", "81", "99"], "correctIndex": 2, "explanation": "9 × 9 = 81." },
+  { "id": "mat-07", "category": "matematica", "difficulty": "facil", "text": "Quantos graus tem um ângulo reto?", "options": ["45", "180", "360", "90"], "correctIndex": 3, "explanation": "O ângulo reto mede 90°." },
+  { "id": "mat-08", "category": "matematica", "difficulty": "facil", "text": "Qual é o próximo número primo depois de 7?", "options": ["11", "9", "13", "8"], "correctIndex": 0, "explanation": "9 é divisível por 3; 11 é primo." },
+  { "id": "mat-09", "category": "matematica", "difficulty": "facil", "text": "Quanto é 100 − 37?", "options": ["73", "63", "67", "57"], "correctIndex": 1, "explanation": "100 − 37 = 63." },
+
+  { "id": "mat-10", "category": "matematica", "difficulty": "medio", "text": "Qual é a área de um quadrado de lado 7 cm?", "options": ["14 cm²", "28 cm²", "49 cm²", "56 cm²"], "correctIndex": 2, "explanation": "7 × 7 = 49 cm²." },
+  { "id": "mat-11", "category": "matematica", "difficulty": "medio", "text": "Qual é a raiz quadrada de 144?", "options": ["11", "13", "14", "12"], "correctIndex": 3, "explanation": "12 × 12 = 144." },
+  { "id": "mat-12", "category": "matematica", "difficulty": "medio", "text": "Resolva: 2x + 6 = 20. Quanto vale x?", "options": ["7", "13", "10", "8"], "correctIndex": 0, "explanation": "2x = 14, logo x = 7." },
+  { "id": "mat-13", "category": "matematica", "difficulty": "medio", "text": "Quanto é 3/4 de 80?", "options": ["20", "60", "64", "70"], "correctIndex": 1, "explanation": "80 ÷ 4 × 3 = 60." },
+  { "id": "mat-14", "category": "matematica", "difficulty": "medio", "text": "Qual é a soma dos ângulos internos de um triângulo?", "options": ["90°", "270°", "180°", "360°"], "correctIndex": 2, "explanation": "A soma é sempre 180°." },
+  { "id": "mat-15", "category": "matematica", "difficulty": "medio", "text": "Qual é o valor aproximado de π?", "options": ["2,14", "3,41", "4,13", "3,14"], "correctIndex": 3, "explanation": "π ≈ 3,14159." },
+  { "id": "mat-16", "category": "matematica", "difficulty": "medio", "text": "Qual é o MMC de 4 e 6?", "options": ["12", "24", "10", "2"], "correctIndex": 0, "explanation": "O menor múltiplo comum de 4 e 6 é 12." },
+  { "id": "mat-17", "category": "matematica", "difficulty": "medio", "text": "Um produto de R$ 200 recebe 15% de desconto. Quanto passa a custar?", "options": ["R$ 185", "R$ 170", "R$ 175", "R$ 160"], "correctIndex": 1, "explanation": "15% de 200 é 30; 200 − 30 = 170." },
+  { "id": "mat-18", "category": "matematica", "difficulty": "medio", "text": "Quanto é 2⁵?", "options": ["10", "16", "32", "25"], "correctIndex": 2, "explanation": "2 · 2 · 2 · 2 · 2 = 32." },
+
+  { "id": "mat-19", "category": "matematica", "difficulty": "dificil", "text": "Em um triângulo retângulo, um cateto mede 8 e a hipotenusa mede 10. Quanto mede o outro cateto?", "options": ["2", "4", "5", "6"], "correctIndex": 3, "explanation": "Pitágoras: 10² − 8² = 100 − 64 = 36, e √36 = 6." },
+  { "id": "mat-20", "category": "matematica", "difficulty": "dificil", "text": "Quais são as raízes da equação x² − 5x + 6 = 0?", "options": ["2 e 3", "1 e 6", "−2 e −3", "−1 e 6"], "correctIndex": 0, "explanation": "Soma 5 e produto 6: as raízes são 2 e 3." },
+  { "id": "mat-21", "category": "matematica", "difficulty": "dificil", "text": "Quantos anagramas tem a palavra AMOR?", "options": ["12", "24", "16", "48"], "correctIndex": 1, "explanation": "4! = 24." },
+  { "id": "mat-22", "category": "matematica", "difficulty": "dificil", "text": "Qual é a soma dos 10 primeiros números naturais positivos (1 + 2 + … + 10)?", "options": ["45", "50", "55", "60"], "correctIndex": 2, "explanation": "10 · 11 ÷ 2 = 55." },
+  { "id": "mat-23", "category": "matematica", "difficulty": "dificil", "text": "Qual é o valor de log₁₀ 1000?", "options": ["2", "10", "100", "3"], "correctIndex": 3, "explanation": "10³ = 1000." },
+  { "id": "mat-24", "category": "matematica", "difficulty": "dificil", "text": "Qual é a área de um círculo de raio 3? (use π)", "options": ["9π", "6π", "3π", "12π"], "correctIndex": 0, "explanation": "A = π r² = 9π." },
+  { "id": "mat-25", "category": "matematica", "difficulty": "dificil", "text": "Lançando um dado comum, qual é a probabilidade de sair um número par?", "options": ["1/3", "1/2", "2/3", "1/6"], "correctIndex": 1, "explanation": "Há 3 pares (2, 4, 6) em 6 faces: 3/6 = 1/2." },
+  { "id": "mat-26", "category": "matematica", "difficulty": "dificil", "text": "Qual é o décimo termo da progressão aritmética 3, 7, 11, 15...?", "options": ["35", "43", "39", "41"], "correctIndex": 2, "explanation": "a₁₀ = 3 + 9 · 4 = 39." },
+  { "id": "mat-27", "category": "matematica", "difficulty": "dificil", "text": "Quanto vale sen 30°?", "options": ["√3/2", "√2/2", "1", "1/2"], "correctIndex": 3, "explanation": "sen 30° = 1/2." }
+]

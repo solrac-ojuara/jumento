@@ -49,7 +49,7 @@
           <p class="error" role="alert">O nickname deve ter entre 2 e 16 caracteres.</p>
         }
 
-        <button type="submit" class="btn btn-primary">Criar sala</button>
+        <button type="submit" class="btn btn-primary" [disabled]="busy()">Criar sala</button>
 
         <div class="divider"><span>ou</span></div>
 
@@ -64,14 +64,18 @@
             placeholder="ABCDE"
             [ngModel]="roomCode()"
             (ngModelChange)="onCodeInput($event)"
-            [attr.aria-invalid]="submitted() && roomCode() !== '' && !codeValid()"
+            (keydown.enter)="$event.preventDefault(); joinRoom()"
+            [attr.aria-invalid]="joinTried() && !codeValid()"
           />
-          <button type="button" class="btn btn-secondary" (click)="joinRoom()">
+          <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="joinRoom()">
             Entrar numa sala
           </button>
         </div>
-        @if (submitted() && roomCode() !== '' && !codeValid()) {
+        @if (joinTried() && !codeValid()) {
           <p class="error" role="alert">O código deve ter 4 a 6 letras ou números.</p>
+        }
+        @if (serverError()) {
+          <p class="error" role="alert">{{ serverError() }}</p>
         }
       </form>
     </section>

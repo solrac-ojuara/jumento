@@ -1,0 +1,60 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  width: min(100%, 420px);
+  aspect-ratio: 720 / 900;
+}
+
+// Áreas em % do viewBox 720×900 do SVG.
+.carta {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: url('/img/carta-pergunta.svg') center / 100% 100% no-repeat;
+  color: #fff;
+  text-align: center;
+  font-family: var(--font-title);
+}
+
+.titulo,
+.pergunta,
+.resposta {
+  position: absolute;
+  left: 11%;
+  width: 78%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.titulo {
+  top: 8%;
+  height: 11%;
+  font-size: 8cqw;
+  letter-spacing: 0.18em;
+  color: #f3d3a9;
+}
+
+.pergunta {
+  top: 26.5%;
+  height: 31%;
+  padding: 0 3%;
+  font-size: 5.4cqw;
+  line-height: 1.25;
+}
+
+.resposta {
+  top: 69%;
+  height: 19%;
+  padding: 0 3%;
+  font-size: 7.5cqw;
+  font-weight: 600;
+  color: #f3d3a9;
+
+  &.oculta {
+    opacity: 0.5;
+    font-size: 12cqw;
+  }
+}

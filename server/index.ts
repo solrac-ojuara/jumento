@@ -1,0 +1,146 @@
+import { createServer } from 'node:http';
+import { Server, type Socket } from 'socket.io';
+import { GameError, RoomManager, type Player, type Room } from './rooms.ts';
+import { loadQuestions } from './questions.ts';
+import { BOARD } from './board.ts';
+
+const PORT = Number(process.env['GAME_PORT'] ?? 3000);
+const LOBBY_GRACE_MS = 30_000;
+const GAME_GRACE_MS = 10 * 60_000;
+
+const questions = loadQuestions();
+console.log(`${questions.length} perguntas carregadas.`);
+
+const manager = new RoomManager();
+const httpServer = createServer((req, res) => {
+  if (req.url === '/health') {
+    res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+    return;
+  }
+  res.writeHead(404).end();
+});
+const io = new Server(httpServer, {
+  cors: process.env['CORS_ORIGIN'] ? { origin: process.env['CORS_ORIGIN'] } : undefined
+});
+
+type Ack = (response: unknown) => void;
+interface Session {
+  room: Room;
+  player: Player;
+}
+
+function broadcast(room: Room): void {
+  io.to(room.code).emit('room:state', manager.toPublic(room));
+}
+
+function attach(socket: Socket, room: Room, player: Player): void {
+  socket.data['session'] = { room, player } satisfies Session;
+  socket.join(room.code);
+}
+
+/** Executa um handler, devolve o resultado por ack e transforma erros de regras em mensagens. */
+function handle(socket: Socket, ack: unknown, fn: () => Record<string, unknown> | void): void {
+  const reply: Ack = typeof ack === 'function' ? (ack as Ack) : () => undefined;
+  try {
+    reply({ ok: true, ...(fn() ?? {}) });
+  } catch (error) {
+    if (error instanceof GameError) reply({ ok: false, error: error.message });
+    else {
+      console.error(error);
+      reply({ ok: false, error: 'Erro interno do servidor.' });
+    }
+  }
+}
+
+function session(socket: Socket): Session {
+  const current = socket.data['session'] as Session | undefined;
+  if (!current) throw new GameError('Não está numa sala.');
+  return current;
+}
+
+io.on('connection', (socket) => {
+  socket.on('room:create', (payload: { nickname?: unknown }, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = manager.create(payload?.nickname, socket.id);
+      attach(socket, room, player);
+      broadcast(room);
+      return { playerId: player.id, token: player.token, room: manager.toPublic(room) };
+    })
+  );
+
+  socket.on('room:join', (payload: { code?: unknown; nickname?: unknown }, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = manager.join(payload?.code, payload?.nickname, socket.id);
+      attach(socket, room, player);
+      broadcast(room);
+      return { playerId: player.id, token: player.token, room: manager.toPublic(room) };
+    })
+  );
+
+  socket.on('room:resume', (payload: { code?: unknown; token?: unknown }, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = manager.resume(payload?.code, payload?.token, socket.id);
+      attach(socket, room, player);
+      broadcast(room);
+      return { playerId: player.id, token: player.token, room: manager.toPublic(room) };
+    })
+  );
+
+  socket.on('room:ready', (payload: { ready?: unknown }, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = session(socket);
+      manager.setReady(room, player, payload?.ready);
+      broadcast(room);
+    })
+  );
+
+  socket.on('room:start', (_payload, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = session(socket);
+      manager.start(room, player);
+      broadcast(room);
+    })
+  );
+
+  socket.on('room:leave', (_payload, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = session(socket);
+      manager.leave(room, player);
+      socket.leave(room.code);
+      socket.data['session'] = undefined;
+      broadcast(room);
+    })
+  );
+
+  socket.on('disconnect', () => {
+    const room = manager.disconnect(socket.id);
+    if (room) broadcast(room);
+  });
+
+  // Apenas para desenvolvimento (GAME_DEBUG=1): simula uma jogada até existir o ciclo de turno real.
+  if (process.env['GAME_DEBUG']) {
+    socket.on('debug:play', (_payload, ack) =>
+      handle(socket, ack, () => {
+        const { room } = session(socket);
+        const current = room.players.find((p) => p.id === room.turnPlayerId);
+        if (room.phase !== 'playing' || !current) throw new GameError('Partida não iniciada.');
+        const steps = 1 + Math.floor(Math.random() * 6);
+        manager.moveTo(current, current.position + steps);
+        manager.addLog(room, `${current.nickname} avançou ${steps} casa(s) e está na casa ${current.position}.`);
+        const others = room.players.filter((p) => p.id !== current.id);
+        if (BOARD[current.position] === 'desafio' && others.length) {
+          const target = others[Math.floor(Math.random() * others.length)];
+          manager.addLog(room, `${current.nickname} desafiou ${target.nickname}!`);
+        }
+        manager.addLog(room, `É a vez de ${manager.nextTurn(room).nickname}.`);
+        broadcast(room);
+      })
+    );
+  }
+});
+
+setInterval(() => {
+  for (const room of manager.prune(Date.now(), LOBBY_GRACE_MS, GAME_GRACE_MS)) broadcast(room);
+}, 5_000).unref();
+
+httpServer.listen(PORT, () => console.log(`Servidor do jogo em http://localhost:${PORT}`));

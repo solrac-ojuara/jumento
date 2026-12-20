@@ -1,0 +1,80 @@
+:host {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tabuleiro {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-template-rows: repeat(var(--rows), 1fr);
+  gap: 0.4%;
+  container-type: inline-size;
+  --casa: #c9996a;
+  --casa-borda: #6b3f1d;
+}
+
+.casa {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--casa);
+  border: 2px solid var(--casa-borda);
+  border-radius: 12%;
+  color: #3b2314;
+  font-family: var(--font-title);
+  overflow: hidden;
+
+  &[data-tipo='desafio'] { background: #b3402f; color: #fff; }
+  &[data-tipo='reserva'] { background: #3f6fa8; color: #fff; }
+  &[data-tipo='previsao'] { background: #7a4fa0; color: #fff; }
+  &.largada,
+  &.chegada { background: #fff; color: #5a3418; }
+}
+
+// Tamanhos relativos à largura de uma casa (100cqw / colunas).
+.num {
+  position: absolute;
+  top: 4%;
+  left: 8%;
+  font-size: clamp(8px, calc(22cqw / var(--cols)), 18px);
+  opacity: 0.85;
+}
+
+.icone {
+  font-size: clamp(12px, calc(45cqw / var(--cols)), 34px);
+  opacity: 0.9;
+}
+
+.largada .num,
+.chegada .num {
+  position: static;
+  font-size: clamp(8px, calc(20cqw / var(--cols)), 16px);
+  font-weight: 700;
+}
+
+.pino {
+  position: absolute;
+  width: calc(46% / var(--cols));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 2px solid #3b2314;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+  transition:
+    left 0.7s cubic-bezier(0.4, 0, 0.2, 1),
+    top 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 2;
+
+  &.da-vez {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+    z-index: 3;
+  }
+  &.offline {
+    opacity: 0.45;
+  }
+}

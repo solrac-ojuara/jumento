@@ -1,36 +1,79 @@
-import { Component, inject } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { SessionService } from '../../core/session.service';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { RoomService } from '../../core/room.service';
+import { MAX_PLAYERS, MIN_PLAYERS } from '../../core/room.models';
+import { Partida } from './partida';
 
 @Component({
   selector: 'app-lobby',
-  imports: [RouterLink],
-  template: `
-    <main class="lobby">
-      <h1>Sala {{ code }}</h1>
-      <p>Olá, {{ session.nickname() || 'jogador' }}! A sala de espera será implementada em breve.</p>
-      <a routerLink="/">Voltar ao início</a>
-    </main>
-  `,
-  styles: `
-    :host {
-      display: block;
-      min-height: 100vh;
-      background: #2b1a0e;
-      color: #fff;
-    }
-    .lobby {
-      max-width: 600px;
-      margin: 0 auto;
-      padding: 3rem 1rem;
-      text-align: center;
-    }
-    a {
-      color: #e0a96d;
-    }
-  `
+  imports: [Partida],
+  templateUrl: './lobby.html',
+  styleUrl: './lobby.scss'
 })
-export class Lobby {
-  protected readonly session = inject(SessionService);
-  protected readonly code = inject(ActivatedRoute).snapshot.paramMap.get('codigo');
+export class Lobby implements OnInit {
+  private readonly router = inject(Router);
+  private readonly code = (inject(ActivatedRoute).snapshot.paramMap.get('codigo') ?? '').toUpperCase();
+  protected readonly rooms = inject(RoomService);
+
+  protected readonly loading = signal(true);
+  protected readonly error = signal('');
+  protected readonly copied = signal(false);
+  protected readonly minPlayers = MIN_PLAYERS;
+  protected readonly maxPlayers = MAX_PLAYERS;
+  protected readonly slots = computed(() =>
+    Array.from({ length: Math.max(0, MAX_PLAYERS - (this.rooms.room()?.players.length ?? 0)) })
+  );
+
+  protected readonly missing = computed(() => {
+    const room = this.rooms.room();
+    if (!room) return '';
+    if (room.players.length < MIN_PLAYERS) {
+      return `Faltam ${MIN_PLAYERS - room.players.length} jogador(es) para começar.`;
+    }
+    if (room.players.some((p) => p.id !== room.hostId && !p.ready)) {
+      return 'À espera de todos ficarem prontos.';
+    }
+    return '';
+  });
+
+  async ngOnInit(): Promise<void> {
+    if (!(await this.rooms.resume(this.code))) {
+      await this.router.navigate(['/'], { queryParams: { codigo: this.code } });
+      return;
+    }
+    this.loading.set(false);
+  }
+
+  protected async toggleReady(): Promise<void> {
+    await this.run(() => this.rooms.setReady(!this.rooms.me()?.ready));
+  }
+
+  protected start(): Promise<void> {
+    return this.run(() => this.rooms.start());
+  }
+
+  protected async leave(): Promise<void> {
+    await this.run(() => this.rooms.leave());
+    await this.router.navigate(['/']);
+  }
+
+  protected async copyLink(): Promise<void> {
+    const link = `${location.origin}/?codigo=${this.code}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 2000);
+    } catch {
+      this.error.set(`Copie o código manualmente: ${this.code}`);
+    }
+  }
+
+  private async run(action: () => Promise<void>): Promise<void> {
+    this.error.set('');
+    try {
+      await action();
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Ocorreu um erro.');
+    }
+  }
 }
