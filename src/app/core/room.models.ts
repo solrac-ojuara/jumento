@@ -72,13 +72,14 @@ export interface PrivateState {
 
 export interface PublicRoom {
   code: string;
-  phase: 'lobby' | 'playing';
+  phase: 'lobby' | 'playing' | 'finished';
   hostId: string;
   players: PublicPlayer[];
   board: SquareType[];
   turnPlayerId: string | null;
   log: LogEntry[];
   round: PublicRound | null;
+  final: { ranking: { id: string; nickname: string; position: number }[]; loserIds: string[] } | null;
   serverTime: number;
 }
 

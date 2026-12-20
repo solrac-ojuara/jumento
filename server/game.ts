@@ -207,6 +207,14 @@ export class Game {
   /** Passa a vez ao próximo jogador ligado e abre uma rodada nova. */
   endTurn(room: Room): void {
     this.requireRound(room);
+    room.turnsPlayed++;
+    const finishLine = room.players.some((p) => p.position >= BOARD.length - 1);
+    if (finishLine && room.turnsPlayed % room.players.length === 0) {
+      room.phase = 'finished';
+      room.round = null;
+      this.manager.addLog(room, 'Fim de jogo!');
+      return;
+    }
     let next = this.manager.nextTurn(room);
     for (let i = 0; i < room.players.length && !next.connected; i++) next = this.manager.nextTurn(room);
     room.round = newRound();

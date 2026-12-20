@@ -383,6 +383,8 @@ Se mais de um jogador alcançar o fim nessa rodada, vence aquele que estiver na 
 
 Em caso de empate, realizar uma pergunta de desempate entre os jogadores empatados.
 
+> Implementado: o emblema do **Jumento Dourado** com o nome vai para o jogador em **último lugar** (empatados partilham).
+
 ### Ecrã de vitória
 
 Mostrar:

@@ -188,6 +188,22 @@ test('rodada: sem resposta a tempo conta como erro; aposta vermelha ganha 4 e a 
   assert.equal(room.round!.phase, 'comprar');
 });
 
+test('fim de jogo: termina ao fim da volta e o último colocado é destacado', () => {
+  const { manager, game, room, bettor, others } = startedGame(3);
+  bettor.position = 40;
+  others[0].position = 10;
+  others[1].position = 5;
+  game.endTurn(room);
+  assert.equal(room.phase, 'playing');
+  game.endTurn(room);
+  assert.equal(room.phase, 'playing');
+  game.endTurn(room);
+  assert.equal(room.phase, 'finished');
+  const final = manager.toPublic(room).final!;
+  assert.equal(final.ranking[0].id, bettor.id);
+  assert.deepEqual(final.loserIds, [others[1].id]);
+});
+
 test('rodada: aposta amarela errada não avança o apostador', () => {
   const { game, room, bettor, others } = startedGame();
   game.draw(room, bettor);

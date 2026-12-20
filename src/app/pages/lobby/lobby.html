@@ -1,5 +1,7 @@
 @if (!loading() && rooms.room()?.phase === 'playing') {
   <app-partida />
+} @else if (!loading() && rooms.room()?.phase === 'finished' && rooms.room()?.final) {
+  <app-final />
 } @else {
 <main class="lobby">
   @if (loading()) {

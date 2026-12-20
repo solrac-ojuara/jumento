@@ -1,0 +1,25 @@
+<main class="final">
+  <section class="trofeu" aria-label="Jumento Dourado">
+    <img src="/img/jumento_dourado.png" alt="Emblema do Jumento Dourado" />
+    <div class="placa">
+      <span class="nome">{{ losers().join(' & ') }}</span>
+    </div>
+  </section>
+
+  <section class="resumo">
+    <h1>Fim de jogo!</h1>
+    <p class="sub">
+      <strong>{{ losers().join(' e ') }}</strong> ficou em último e leva o título de Jumento Dourado!
+    </p>
+    <ol class="ranking">
+      @for (p of final().ranking; track p.id; let i = $index) {
+        <li [class.ultimo]="final().loserIds.includes(p.id)">
+          <b>{{ i + 1 }}º</b>
+          <span>{{ p.nickname }}</span>
+          <em>casa {{ p.position }}</em>
+        </li>
+      }
+    </ol>
+    <button type="button" class="btn" (click)="home()">Voltar ao início</button>
+  </section>
+</main>

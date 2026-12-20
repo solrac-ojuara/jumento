@@ -30,7 +30,9 @@ export interface LogEntry {
 export interface Room {
   code: string;
   hostId: string;
-  phase: 'lobby' | 'playing';
+  phase: 'lobby' | 'playing' | 'finished';
+  /** Turnos já concluídos; usado para terminar só no fim de uma volta completa. */
+  turnsPlayed: number;
   players: Player[];
   turnPlayerId: string | null;
   log: LogEntry[];
@@ -54,6 +56,8 @@ export interface PublicRoom {
   turnPlayerId: string | null;
   log: LogEntry[];
   round: PublicRound | null;
+  /** Só quando a partida termina: classificação (do 1º ao último) e quem ficou em último. */
+  final: { ranking: { id: string; nickname: string; position: number }[]; loserIds: string[] } | null;
   serverTime: number;
 }
 
@@ -78,6 +82,7 @@ export class RoomManager {
       code,
       hostId: player.id,
       phase: 'lobby',
+      turnsPlayed: 0,
       players: [player],
       turnPlayerId: null,
       log: [],
@@ -135,6 +140,7 @@ export class RoomManager {
       throw new GameError('Todos os jogadores precisam de estar prontos.');
     }
     room.phase = 'playing';
+    room.turnsPlayed = 0;
     for (const p of room.players) p.position = 0;
     const first = room.players[Math.floor(Math.random() * room.players.length)];
     room.turnPlayerId = first.id;
@@ -228,8 +234,17 @@ export class RoomManager {
       turnPlayerId: room.turnPlayerId,
       log: room.log,
       round: publicRound(room.round),
+      final: room.phase === 'finished' ? this.finalStandings(room) : null,
       serverTime: Date.now()
     };
+  }
+
+  private finalStandings(room: Room): NonNullable<PublicRoom['final']> {
+    const ranking = [...room.players]
+      .sort((a, b) => b.position - a.position)
+      .map(({ id, nickname, position }) => ({ id, nickname, position }));
+    const lowest = ranking[ranking.length - 1].position;
+    return { ranking, loserIds: ranking.filter((p) => p.position === lowest).map((p) => p.id) };
   }
 
   private markDisconnected(room: Room, player: Player): void {

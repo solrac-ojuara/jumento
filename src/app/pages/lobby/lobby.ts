@@ -3,10 +3,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { RoomService } from '../../core/room.service';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../core/room.models';
 import { Partida } from './partida';
+import { Final } from './final';
 
 @Component({
   selector: 'app-lobby',
-  imports: [Partida],
+  imports: [Partida, Final],
   templateUrl: './lobby.html',
   styleUrl: './lobby.scss'
 })
