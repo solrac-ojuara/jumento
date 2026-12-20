@@ -92,7 +92,9 @@ export class RoomService {
   private ensureSocket(): Socket {
     if (!this.isBrowser) throw new Error('Ligação disponível apenas no navegador.');
     if (this.socket) return this.socket;
-    const url = (globalThis as { JUMENTO_SERVER_URL?: string }).JUMENTO_SERVER_URL;
+    const configured = (globalThis as { JUMENTO_SERVER_URL?: string }).JUMENTO_SERVER_URL;
+    const isLocal = ['localhost', '127.0.0.1'].includes(globalThis.location?.hostname);
+    const url = isLocal ? undefined : configured;
     const socket = io(url || undefined, { transports: ['websocket', 'polling'] });
     socket.on('connect', () => {
       this.connected.set(true);
