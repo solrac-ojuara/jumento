@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { RoomService } from '../../core/room.service';
 import type { Bet } from '../../core/room.models';
 import { CartaPergunta } from '../../shared/carta-pergunta';
@@ -68,6 +68,31 @@ export class Partida {
   constructor() {
     const timer = setInterval(() => this.tick.set(Date.now()), 250);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+
+    // Som de acerto/erro para o jogador quando a rodada (ou o desafio) é revelada.
+    let lastKey = '';
+    effect(() => {
+      const round = this.round();
+      const me = this.rooms.playerId();
+      if (!round || !me) return;
+      let won: boolean | null = null;
+      if (round.result) {
+        won = this.myTurn() ? round.result.betWon : round.result.answers[me] === round.result.correctIndex;
+      } else if (round.outcome && round.challenge) {
+        const { challengerId, targetId } = round.challenge;
+        if (me === targetId) won = round.outcome.correct;
+        else if (me === challengerId) won = !round.outcome.correct;
+      }
+      const key = `${round.question?.id}:${round.phase}`;
+      if (won === null || key === lastKey) return;
+      lastKey = key;
+      this.play(won ? 'acerto' : 'erro');
+    });
+  }
+
+  private play(sound: 'acerto' | 'erro'): void {
+    if (typeof Audio === 'undefined') return;
+    new Audio(`/sons/${sound}.mp3`).play().catch(() => undefined);
   }
 
   protected name(id: string): string {
