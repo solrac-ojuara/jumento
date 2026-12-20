@@ -208,12 +208,12 @@ h2 {
 
 .jogada {
   display: grid;
-  grid-template-columns: auto minmax(220px, 1fr);
+  grid-template-columns: min(360px, 40vw, calc((94dvh - 4rem) * 0.8)) minmax(220px, 1fr);
   align-items: center;
   gap: 1.2rem;
 
   app-carta-pergunta {
-    width: min(100%, 360px, calc((94dvh - 4rem) * 0.8));
+    width: 100%;
   }
 }
 
