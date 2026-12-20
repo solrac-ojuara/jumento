@@ -2,16 +2,19 @@ import { createServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import { GameError, RoomManager, type Player, type Room } from './rooms.ts';
 import { loadQuestions } from './questions.ts';
-import { BOARD } from './board.ts';
+import { Game } from './game.ts';
 
 const PORT = Number(process.env['GAME_PORT'] ?? process.env['PORT'] ?? 3000);
 const LOBBY_GRACE_MS = 30_000;
 const GAME_GRACE_MS = 10 * 60_000;
+const ABSENT_TURN_MS = 15_000;
 
 const questions = loadQuestions();
 console.log(`${questions.length} perguntas carregadas.`);
 
 const manager = new RoomManager();
+const game = new Game(manager, questions);
+const timers = new Map<string, NodeJS.Timeout>();
 const httpServer = createServer((req, res) => {
   if (req.url === '/health') {
     res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
@@ -31,6 +34,53 @@ interface Session {
 
 function broadcast(room: Room): void {
   io.to(room.code).emit('room:state', manager.toPublic(room));
+}
+
+/** Agenda o próximo passo automático da rodada (fim do tempo, fim da revelação, vez de jogador ausente). */
+function schedule(room: Room): void {
+  clearTimeout(timers.get(room.code));
+  timers.delete(room.code);
+  const round = room.round;
+  if (room.phase !== 'playing' || !round) return;
+
+  let delay: number | null = null;
+  let step: () => void = () => undefined;
+  if (round.phase === 'responder' && round.deadline) {
+    delay = round.deadline - Date.now();
+    step = () => game.resolve(room);
+  } else if (round.phase === 'revelar' && round.deadline) {
+    delay = round.deadline - Date.now();
+    step = () => game.advance(room);
+  } else if (!room.players.find((p) => p.id === room.turnPlayerId)?.connected) {
+    delay = ABSENT_TURN_MS;
+    step = () => game.advance(room);
+  }
+  if (delay === null) return;
+
+  timers.set(
+    room.code,
+    setTimeout(() => {
+      timers.delete(room.code);
+      try {
+        step();
+      } catch (error) {
+        console.error(error);
+      }
+      update(room);
+    }, Math.max(0, delay))
+  );
+}
+
+/** Depois de alguém sair/desligar: pode ser que já só falte quem está ausente para fechar a rodada. */
+function afterAbsence(room: Room): void {
+  if (game.canResolve(room)) game.resolve(room);
+  update(room);
+}
+
+/** Reagenda os temporizadores e envia o estado a todos. */
+function update(room: Room): void {
+  schedule(room);
+  broadcast(room);
 }
 
 function attach(socket: Socket, room: Room, player: Player): void {
@@ -81,7 +131,7 @@ io.on('connection', (socket) => {
     handle(socket, ack, () => {
       const { room, player } = manager.resume(payload?.code, payload?.token, socket.id);
       attach(socket, room, player);
-      broadcast(room);
+      update(room);
       return { playerId: player.id, token: player.token, room: manager.toPublic(room) };
     })
   );
@@ -98,7 +148,7 @@ io.on('connection', (socket) => {
     handle(socket, ack, () => {
       const { room, player } = session(socket);
       manager.start(room, player);
-      broadcast(room);
+      update(room);
     })
   );
 
@@ -108,39 +158,42 @@ io.on('connection', (socket) => {
       manager.leave(room, player);
       socket.leave(room.code);
       socket.data['session'] = undefined;
-      broadcast(room);
+      afterAbsence(room);
     })
   );
 
   socket.on('disconnect', () => {
     const room = manager.disconnect(socket.id);
-    if (room) broadcast(room);
+    if (room) afterAbsence(room);
   });
 
-  // Apenas para desenvolvimento (GAME_DEBUG=1): simula uma jogada até existir o ciclo de turno real.
-  if (process.env['GAME_DEBUG']) {
-    socket.on('debug:play', (_payload, ack) =>
-      handle(socket, ack, () => {
-        const { room } = session(socket);
-        const current = room.players.find((p) => p.id === room.turnPlayerId);
-        if (room.phase !== 'playing' || !current) throw new GameError('Partida não iniciada.');
-        const steps = 1 + Math.floor(Math.random() * 6);
-        manager.moveTo(current, current.position + steps);
-        manager.addLog(room, `${current.nickname} avançou ${steps} casa(s) e está na casa ${current.position}.`);
-        const others = room.players.filter((p) => p.id !== current.id);
-        if (BOARD[current.position] === 'desafio' && others.length) {
-          const target = others[Math.floor(Math.random() * others.length)];
-          manager.addLog(room, `${current.nickname} desafiou ${target.nickname}!`);
-        }
-        manager.addLog(room, `É a vez de ${manager.nextTurn(room).nickname}.`);
-        broadcast(room);
-      })
-    );
-  }
+  socket.on('turn:draw', (_payload, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = session(socket);
+      game.draw(room, player);
+      update(room);
+    })
+  );
+
+  socket.on('turn:bet', (payload: { bet?: unknown }, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = session(socket);
+      game.placeBet(room, player, payload?.bet);
+      update(room);
+    })
+  );
+
+  socket.on('turn:answer', (payload: { index?: unknown }, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = session(socket);
+      if (game.answer(room, player, payload?.index)) game.resolve(room);
+      update(room);
+    })
+  );
 });
 
 setInterval(() => {
-  for (const room of manager.prune(Date.now(), LOBBY_GRACE_MS, GAME_GRACE_MS)) broadcast(room);
+  for (const room of manager.prune(Date.now(), LOBBY_GRACE_MS, GAME_GRACE_MS)) update(room);
 }, 5_000).unref();
 
 httpServer.listen(PORT, () => console.log(`Servidor do jogo em http://localhost:${PORT}`));

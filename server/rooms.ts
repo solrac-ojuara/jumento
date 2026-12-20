@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { BOARD, BOARD_SIZE, type SquareType } from './board.ts';
+import { newRound, publicRound, type PublicRound, type Round } from './round.ts';
+import { QuestionDeck } from './questions.ts';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 6;
@@ -33,6 +35,8 @@ export interface Room {
   turnPlayerId: string | null;
   log: LogEntry[];
   nextLogId: number;
+  round: Round | null;
+  deck: QuestionDeck | null;
 }
 
 export interface PublicRoom {
@@ -43,6 +47,8 @@ export interface PublicRoom {
   board: SquareType[];
   turnPlayerId: string | null;
   log: LogEntry[];
+  round: PublicRound | null;
+  serverTime: number;
 }
 
 export class GameError extends Error {}
@@ -69,7 +75,9 @@ export class RoomManager {
       players: [player],
       turnPlayerId: null,
       log: [],
-      nextLogId: 1
+      nextLogId: 1,
+      round: null,
+      deck: null
     };
     this.rooms.set(code, room);
     return { room, player };
@@ -121,6 +129,8 @@ export class RoomManager {
     for (const p of room.players) p.position = 0;
     const first = room.players[Math.floor(Math.random() * room.players.length)];
     room.turnPlayerId = first.id;
+    room.round = newRound();
+    room.deck = null;
     this.addLog(room, `A partida começou! É a vez de ${first.nickname}.`);
   }
 
@@ -203,7 +213,9 @@ export class RoomManager {
       })),
       board: BOARD,
       turnPlayerId: room.turnPlayerId,
-      log: room.log
+      log: room.log,
+      round: publicRound(room.round),
+      serverTime: Date.now()
     };
   }
 

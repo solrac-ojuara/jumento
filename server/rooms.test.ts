@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BOARD } from './board.ts';
 import { GameError, RoomManager } from './rooms.ts';
+import { Game } from './game.ts';
 import { CATEGORIES, DIFFICULTIES, QuestionDeck, loadQuestions, toPublicQuestion, validateQuestions } from './questions.ts';
 
 function lobbyWith(manager: RoomManager, count: number) {
@@ -132,4 +133,68 @@ test('partida iniciada: todos na largada, vez atribuída e histórico público',
   assert.equal(pub.log.length, 1);
   assert.equal(pub.board.length, 41);
   assert.equal(JSON.stringify(pub).includes('token'), false);
+});
+
+function startedGame(count = 3) {
+  const manager = new RoomManager();
+  const game = new Game(manager, loadQuestions());
+  const { room, host } = lobbyWith(manager, count);
+  for (const p of room.players) if (p.id !== host.id) manager.setReady(room, p, true);
+  manager.start(room, host);
+  const bettor = room.players.find((p) => p.id === room.turnPlayerId)!;
+  const others = room.players.filter((p) => p.id !== bettor.id);
+  return { manager, game, room, bettor, others };
+}
+
+test('rodada: só o jogador da vez compra e aposta; a resposta fica escondida até à revelação', () => {
+  const { manager, game, room, bettor, others } = startedGame();
+  assert.throws(() => game.draw(room, others[0]), GameError);
+  game.draw(room, bettor);
+  assert.equal(room.round!.phase, 'apostar');
+  assert.throws(() => game.placeBet(room, bettor, 'azul'), GameError);
+  game.placeBet(room, bettor, 'verde');
+  const pub = manager.toPublic(room);
+  assert.equal(pub.round!.phase, 'responder');
+  assert.equal(JSON.stringify(pub.round).includes('correctIndex'), false);
+  assert.throws(() => game.answer(room, bettor, 0), GameError);
+});
+
+test('rodada: aposta verde acertada move apostador (+4) e quem acertou (+2)', () => {
+  const { game, room, bettor, others } = startedGame();
+  game.draw(room, bettor);
+  game.placeBet(room, bettor, 'verde');
+  const correct = room.round!.question!.correctIndex;
+  assert.equal(game.answer(room, others[0], correct), false);
+  assert.throws(() => game.answer(room, others[0], correct), GameError);
+  assert.equal(game.answer(room, others[1], correct), true);
+  game.resolve(room);
+  assert.equal(room.round!.phase, 'revelar');
+  assert.equal(room.round!.result!.betWon, true);
+  assert.equal(bettor.position, 4);
+  assert.deepEqual(others.map((p) => p.position), [2, 2]);
+});
+
+test('rodada: sem resposta a tempo conta como erro; aposta vermelha ganha 6 e a vez passa', () => {
+  const { game, room, bettor, others } = startedGame();
+  game.draw(room, bettor);
+  game.placeBet(room, bettor, 'vermelha');
+  const wrong = (room.round!.question!.correctIndex + 1) % 4;
+  game.answer(room, others[0], wrong);
+  game.resolve(room);
+  assert.equal(room.round!.result!.answers[others[1].id], null);
+  assert.equal(bettor.position, 6);
+  game.advance(room);
+  assert.notEqual(room.turnPlayerId, bettor.id);
+  assert.equal(room.round!.phase, 'comprar');
+});
+
+test('rodada: aposta amarela errada não avança o apostador', () => {
+  const { game, room, bettor, others } = startedGame();
+  game.draw(room, bettor);
+  game.placeBet(room, bettor, 'amarela');
+  const correct = room.round!.question!.correctIndex;
+  for (const p of others) game.answer(room, p, correct);
+  game.resolve(room);
+  assert.equal(bettor.position, 0);
+  assert.equal(room.round!.result!.betWon, false);
 });

@@ -14,6 +14,33 @@ export interface LogEntry {
   text: string;
 }
 
+export type Bet = 'verde' | 'amarela' | 'vermelha';
+
+export interface PublicQuestion {
+  id: string;
+  category: string;
+  difficulty: 'facil' | 'medio' | 'dificil';
+  text: string;
+  options: [string, string, string, string];
+}
+
+export interface RoundResult {
+  correctIndex: number;
+  /** null = não respondeu a tempo. */
+  answers: Record<string, number | null>;
+  bet: Bet;
+  betWon: boolean;
+  gains: Record<string, number>;
+}
+
+export interface PublicRound {
+  phase: 'comprar' | 'apostar' | 'responder' | 'revelar';
+  question: PublicQuestion | null;
+  answered: string[];
+  deadline: number | null;
+  result: RoundResult | null;
+}
+
 export interface PublicRoom {
   code: string;
   phase: 'lobby' | 'playing';
@@ -22,6 +49,8 @@ export interface PublicRoom {
   board: SquareType[];
   turnPlayerId: string | null;
   log: LogEntry[];
+  round: PublicRound | null;
+  serverTime: number;
 }
 
 export const MIN_PLAYERS = 3;

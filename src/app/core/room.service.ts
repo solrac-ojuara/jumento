@@ -1,7 +1,7 @@
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { io, type Socket } from 'socket.io-client';
-import type { PublicRoom } from './room.models';
+import type { Bet, PublicRoom } from './room.models';
 
 const STORAGE_KEY = 'jumento.room-session';
 
@@ -22,6 +22,7 @@ interface JoinResponse {
 export class RoomService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private socket?: Socket;
+  private clockOffset = 0;
 
   readonly room = signal<PublicRoom | null>(null);
   readonly playerId = signal<string | null>(null);
@@ -60,9 +61,16 @@ export class RoomService {
     await this.request('room:start', {});
   }
 
-  /** Só funciona com o servidor em modo GAME_DEBUG: simula a jogada da vez. */
-  async debugPlay(): Promise<void> {
-    await this.request('debug:play', {});
+  async draw(): Promise<void> {
+    await this.request('turn:draw', {});
+  }
+
+  async bet(bet: Bet): Promise<void> {
+    await this.request('turn:bet', { bet });
+  }
+
+  async answer(index: number): Promise<void> {
+    await this.request('turn:answer', { index });
   }
 
   async leave(): Promise<void> {
@@ -77,10 +85,20 @@ export class RoomService {
 
   private apply(response: JoinResponse): void {
     this.playerId.set(response.playerId ?? null);
-    this.room.set(response.room ?? null);
+    this.setRoom(response.room ?? null);
     if (response.room && response.token) {
       this.writeStored({ code: response.room.code, token: response.token });
     }
+  }
+
+  private setRoom(room: PublicRoom | null): void {
+    if (room) this.clockOffset = room.serverTime - Date.now();
+    this.room.set(room);
+  }
+
+  /** Hora atual estimada do servidor, para contagens regressivas coerentes entre dispositivos. */
+  serverNow(): number {
+    return Date.now() + this.clockOffset;
   }
 
   private async request(event: string, payload: object): Promise<JoinResponse> {
@@ -103,7 +121,7 @@ export class RoomService {
       if (stored && this.room()) socket.emit('room:resume', stored, (r: JoinResponse) => r.ok && this.apply(r));
     });
     socket.on('disconnect', () => this.connected.set(false));
-    socket.on('room:state', (room: PublicRoom) => this.room.set(room));
+    socket.on('room:state', (room: PublicRoom) => this.setRoom(room));
     this.socket = socket;
     return socket;
   }

@@ -38,8 +38,101 @@
       </ol>
     </section>
 
-    <button type="button" class="btn-dev" (click)="play()" title="Apenas com o servidor em GAME_DEBUG=1">
-      Simular jogada (dev)
-    </button>
   </aside>
+
+  @if (round(); as r) {
+    <div class="overlay" [class.leve]="r.phase === 'comprar' && !myTurn()">
+      @switch (r.phase) {
+        @case ('comprar') {
+          <section class="painel alerta" role="alertdialog" aria-live="assertive">
+            @if (myTurn()) {
+              <h2>É a sua vez!</h2>
+              <p>Puxe uma carta.</p>
+              <button type="button" class="btn" [disabled]="busy()" (click)="draw()">Puxar carta</button>
+            } @else {
+              <p><strong>{{ turn()?.nickname }}</strong> está puxando uma carta…</p>
+            }
+            @if (error()) { <p class="erro" role="alert">{{ error() }}</p> }
+          </section>
+        }
+        @default {
+          <section class="painel jogada">
+            @if (r.question; as q) {
+              <app-carta-pergunta [pergunta]="q.text" [resposta]="r.phase === 'revelar' ? correctAnswer() : ''" />
+
+              <div class="acoes">
+                @switch (r.phase) {
+                  @case ('apostar') {
+                    @if (myTurn()) {
+                      <h2>Faça sua aposta</h2>
+                      <p class="dica">Como os adversários vão responder?</p>
+                      <div class="apostas">
+                        @for (b of bets; track b.id) {
+                          <button type="button" class="aposta {{ b.id }}" [disabled]="busy()" (click)="placeBet(b.id)">
+                            <strong>{{ b.titulo }}</strong>
+                            <span>{{ b.texto }}</span>
+                            <em>+{{ b.premio }} casas</em>
+                          </button>
+                        }
+                      </div>
+                    } @else {
+                      <h2>Aguarde</h2>
+                      <p><strong>{{ turn()?.nickname }}</strong> está decidindo a aposta…</p>
+                    }
+                  }
+
+                  @case ('responder') {
+                    <div class="tempo" [class.urgente]="secondsLeft() <= 5">{{ secondsLeft() }}s</div>
+                    @if (myTurn()) {
+                      <h2>Aposta confirmada</h2>
+                      <p>Aguardando respostas ({{ r.answered.length }}/{{ answerers().length }})…</p>
+                    } @else if (answered()) {
+                      <h2>Resposta enviada</h2>
+                      <p>Aguardando os outros ({{ r.answered.length }}/{{ answerers().length }})…</p>
+                    } @else {
+                      <h2>Sua resposta</h2>
+                      <div class="opcoes">
+                        @for (o of q.options; track $index) {
+                          <button type="button" class="opcao" [class.marcada]="selected() === $index" (click)="select($index)">
+                            <b>{{ letters[$index] }}</b> {{ o }}
+                          </button>
+                        }
+                      </div>
+                      <button type="button" class="btn" [disabled]="busy() || selected() === null" (click)="confirmAnswer()">
+                        Confirmar resposta
+                      </button>
+                    }
+                  }
+
+                  @case ('revelar') {
+                    @if (r.result; as res) {
+                      <h2>Resultado</h2>
+                      <ul class="resultado">
+                        @for (p of answerers(); track p.id) {
+                          <li [class.acertou]="res.answers[p.id] === res.correctIndex">
+                            <span class="cor" [style.background]="color(p.id)"></span>
+                            <span class="nome">{{ p.nickname }}</span>
+                            <span class="resp">
+                              {{ res.answers[p.id] === null ? 'Sem resposta' : letters[res.answers[p.id]!] }}
+                            </span>
+                            <span class="ganho">{{ res.gains[p.id] ? '+' + res.gains[p.id] : '—' }}</span>
+                          </li>
+                        }
+                      </ul>
+                      <p class="veredito" [class.acertou]="res.betWon">
+                        <strong>{{ turn()?.nickname }}</strong> apostou <b>{{ res.bet }}</b> e
+                        {{ res.betWon ? 'acertou! +' + res.gains[turn()!.id] + ' casas' : 'errou.' }}
+                      </p>
+                      <p class="dica">Próxima rodada em {{ secondsLeft() }}s</p>
+                    }
+                  }
+                }
+                @if (error()) { <p class="erro" role="alert">{{ error() }}</p> }
+              </div>
+            }
+          </section>
+        }
+      }
+    </div>
+  }
 </main>
