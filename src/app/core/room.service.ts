@@ -5,6 +5,10 @@ import type { Bet, PrivateState, PublicRoom } from './room.models';
 
 const STORAGE_KEY = 'jumento.room-session';
 
+const REQUEST_TIMEOUT_MS = 45000;
+
+export class ConnectionError extends Error {}
+
 interface StoredSession {
   code: string;
   token: string;
@@ -49,7 +53,8 @@ export class RoomService {
     try {
       this.apply(await this.request('room:resume', stored));
       return true;
-    } catch {
+    } catch (error) {
+      if (error instanceof ConnectionError) throw error;
       this.clearStored();
       return false;
     }
@@ -120,7 +125,13 @@ export class RoomService {
   }
 
   private async request(event: string, payload: object): Promise<JoinResponse> {
-    const response: JoinResponse = await this.ensureSocket().emitWithAck(event, payload);
+    let response: JoinResponse;
+    try {
+      // O servidor gratuito pode demorar a acordar, por isso o limite é generoso.
+      response = await this.ensureSocket().timeout(REQUEST_TIMEOUT_MS).emitWithAck(event, payload);
+    } catch {
+      throw new ConnectionError('Sem ligação ao servidor. Tente novamente.');
+    }
     if (!response.ok) throw new Error(response.error ?? 'Erro desconhecido.');
     return response;
   }

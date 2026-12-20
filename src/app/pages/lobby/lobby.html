@@ -3,7 +3,12 @@
 } @else {
 <main class="lobby">
   @if (loading()) {
-    <p class="status">A ligar à sala…</p>
+    @if (error()) {
+      <p class="status">{{ error() }}</p>
+      <button type="button" class="btn btn-secondary" (click)="connect()">Tentar de novo</button>
+    } @else {
+      <p class="status">A ligar à sala…</p>
+    }
   } @else if (rooms.room(); as room) {
     <header>
       <h1>Sala de espera</h1>

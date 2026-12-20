@@ -37,11 +37,21 @@ export class Lobby implements OnInit {
   });
 
   async ngOnInit(): Promise<void> {
-    if (!(await this.rooms.resume(this.code))) {
-      await this.router.navigate(['/'], { queryParams: { codigo: this.code } });
-      return;
+    await this.connect();
+  }
+
+  protected async connect(): Promise<void> {
+    this.error.set('');
+    this.loading.set(true);
+    try {
+      if (!(await this.rooms.resume(this.code))) {
+        await this.router.navigate(['/'], { queryParams: { codigo: this.code } });
+        return;
+      }
+      this.loading.set(false);
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Falha na ligação.');
     }
-    this.loading.set(false);
   }
 
   protected async toggleReady(): Promise<void> {
