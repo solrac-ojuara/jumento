@@ -351,11 +351,11 @@ Quando surgir uma pergunta, apresentar um painel destacado com:
 
 Apresentar três botões:
 
-🟢 TODOS ACERTAM: +4 casas.
+🟢 TODOS ACERTAM: +3 casas.
 
 🟡 ALGUNS ACERTAM: +2 casas.
 
-🔴 NINGUÉM ACERTA: +6 casas.
+🔴 NINGUÉM ACERTA: +4 casas.
 
 A escolha deve ser confirmada antes de permitir as respostas.
 

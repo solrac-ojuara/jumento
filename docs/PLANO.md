@@ -30,8 +30,8 @@ docs/          especificação e plano
 3. **Sala de espera** ✅ lista de jogadores, avatares, prontos, iniciar partida (anfitrião, ≥3 e todos prontos).
 4. **Tabuleiro:** ✅ 40 casas (25 normais, 6 desafio, 4 reserva, 5 previsão) em serpentina, grade adaptada ao espaço; pinos de uma cor animados; barra lateral com jogador da vez, posições e acontecimentos públicos (ex.: quem desafiou quem). Estado em `server/board.ts` e `RoomManager`.
 5. **Perguntas:** ✅ banco com 216 perguntas (8 categorias × 3 dificuldades × 9), uma pasta `server/data/questions/`; fácil = quase todos sabem, médio = ~metade acerta, difícil = exige raciocínio/conhecimento específico; resposta correta distribuída pelas 4 posições; testes de cobertura.
-6. **Ciclo de turno:** ✅ comprar carta ("É a sua vez, puxe uma carta") → aposta verde/amarela/vermelha (oculta) → respostas ocultas com timer de 30s no servidor → revelação (10s) → movimento (+2 por acerto, +4/+2/+6 pela aposta) → próxima vez. Lógica em `server/game.ts` e `server/round.ts`; jogador ausente é saltado após 15s. Falta: casa especial ao final do movimento e condição de vitória.
-7. **Casas especiais:** desafio direto, cartas de reserva, previsão.
+6. **Ciclo de turno:** ✅ comprar carta ("É a sua vez, puxe uma carta") → aposta verde/amarela/vermelha (oculta) → respostas ocultas com timer de 30s no servidor → revelação (10s) → movimento (+2 por acerto, +3/+2/+4 pela aposta) → próxima vez. Lógica em `server/game.ts` e `server/round.ts`; jogador ausente é saltado após 15s. Falta: condição de vitória.
+7. **Casas especiais:** ✅ desafio direto, cartas de reserva, previsão.
 8. **Vitória:** fim de rodada, desempate, ecrã final com estatísticas.
 9. **Admin:** CRUD de perguntas, import CSV, balanceamento configurável.
 10. **Estatísticas, animações e sons.**
@@ -40,7 +40,7 @@ docs/          especificação e plano
 
 Inspirada no layout do Codenames Online: fundo escuro, dois painéis em cartão.
 
-- **Painel esquerdo — "A ideia":** título, mascote (jumento), resumo dos 3 pilares (conhecimento, estratégia, competição) e as 3 apostas (🟢 +4, 🟡 +2, 🔴 +6).
+- **Painel esquerdo — "A ideia":** título, mascote (jumento), resumo dos 3 pilares (conhecimento, estratégia, competição) e as 3 apostas (🟢 +3, 🟡 +2, 🔴 +4).
 - **Painel direito — "Jogar online":** "Como jogar" (passos), campo de nickname (obrigatório, 2–16 caracteres), botão **Criar sala**, campo de código + **Entrar numa sala**.
 - Responsivo (telemóvel: painéis empilhados) e acessível (labels, foco, contraste).
 - A criação/entrada de sala só navega para `/sala/:codigo` por enquanto (lobby vem na fase 2/3).

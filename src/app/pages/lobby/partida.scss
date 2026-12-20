@@ -388,6 +388,118 @@ h2 {
   }
 }
 
+.reserva-n {
+  flex: none;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #e0a96d;
+}
+
+.jogadores li.duelo {
+  background: rgba(163, 58, 43, 0.5);
+  outline: 2px solid #ffb4a8;
+}
+
+.especial {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  min-width: min(90vw, 340px);
+  animation: aparece 0.35s ease-out;
+}
+
+.alvos,
+.reservas {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.alvo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+
+  em {
+    font-weight: 400;
+    font-size: 0.8rem;
+    opacity: 0.8;
+  }
+  &.neutro {
+    justify-content: center;
+    border-style: dashed;
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.oferta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.6rem;
+  text-align: left;
+}
+
+.mini-carta {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.7rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  font-size: 0.85rem;
+
+  h3 {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+  ol {
+    margin: 0;
+    padding-left: 1.4rem;
+  }
+}
+
+.duelo-vs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  font-family: var(--font-title);
+  font-size: 1.1rem;
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.15);
+  }
+  b {
+    color: #ffb4a8;
+    font-size: 1.5rem;
+    animation: pulsa 0.8s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pulsa {
+  to {
+    transform: scale(1.35);
+  }
+}
+
 @keyframes aparece {
   from {
     transform: scale(0.85);

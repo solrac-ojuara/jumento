@@ -17,12 +17,13 @@
       <h2>Jogadores</h2>
       <ul class="jogadores">
         @for (p of room().players; track p.id) {
-          <li [class.ativo]="p.id === room().turnPlayerId" [class.offline]="!p.connected">
+          <li [class.ativo]="p.id === room().turnPlayerId" [class.duelo]="inDuel(p.id)" [class.offline]="!p.connected">
             <span class="cor" [style.background]="colors[p.avatar % colors.length]"></span>
             <span class="nome">
               {{ p.nickname }}
               @if (p.id === rooms.playerId()) { <em>(você)</em> }
             </span>
+            @if (p.reserveCount) { <span class="reserva-n" title="Cartas de reserva">🂠 {{ p.reserveCount }}</span> }
             <span class="casa-atual">{{ p.position === 0 ? 'Largada' : 'Casa ' + p.position }}</span>
           </li>
         }
@@ -55,10 +56,71 @@
             @if (error()) { <p class="erro" role="alert">{{ error() }}</p> }
           </section>
         }
+        @case ('especial') {
+          <section class="painel especial" role="dialog" aria-live="assertive">
+            <h2>{{ specialTitle() }}!</h2>
+            @if (!myTurn()) {
+              <p><strong>{{ turn()?.nickname }}</strong> está decidindo…</p>
+              <div class="tempo" [class.urgente]="secondsLeft() <= 5">{{ secondsLeft() }}s</div>
+            } @else {
+              <div class="tempo" [class.urgente]="secondsLeft() <= 5">{{ secondsLeft() }}s</div>
+              @switch (r.special) {
+                @case ('desafio') {
+                  <p>Escolha quem desafiar.</p>
+                  <div class="alvos">
+                    @for (p of opponents(); track p.id) {
+                      <button type="button" class="alvo" [disabled]="busy() || !p.connected || r.blocked === p.id" (click)="challenge(p.id)">
+                        <span class="cor" [style.background]="color(p.id)"></span>{{ p.nickname }}
+                        @if (r.blocked === p.id) { <em>(desafiado na última vez)</em> }
+                      </button>
+                    }
+                  </div>
+                }
+                @case ('previsao') {
+                  <p>Quem vai errar a <strong>próxima</strong> pergunta?</p>
+                  <div class="alvos">
+                    @for (p of opponents(); track p.id) {
+                      <button type="button" class="alvo" [disabled]="busy()" (click)="predict(p.id)">
+                        <span class="cor" [style.background]="color(p.id)"></span>{{ p.nickname }}
+                      </button>
+                    }
+                    <button type="button" class="alvo neutro" [disabled]="busy()" (click)="predict(null)">Não prever</button>
+                  </div>
+                  <p class="dica">Acertou: +2 casas · Errou: −1 casa</p>
+                }
+                @case ('reserva') {
+                  @if (pendingPick() === null) {
+                    <p>Escolha uma carta para guardar. A outra é descartada.</p>
+                    <div class="oferta">
+                      @for (c of offer(); track c.id) {
+                        <article class="mini-carta">
+                          <h3>{{ c.text }}</h3>
+                          <ol type="A">
+                            @for (o of c.options; track $index) { <li>{{ o }}</li> }
+                          </ol>
+                          <button type="button" class="btn" [disabled]="busy()" (click)="keep($index)">Guardar</button>
+                        </article>
+                      }
+                    </div>
+                    <button type="button" class="alvo neutro" [disabled]="busy()" (click)="keep(null)">Não guardar nenhuma</button>
+                  } @else {
+                    <p>Sua mão está cheia. Qual carta guardada descartar?</p>
+                    <div class="alvos">
+                      @for (c of hand(); track c.id) {
+                        <button type="button" class="alvo" [disabled]="busy()" (click)="discard($index)">{{ c.text }}</button>
+                      }
+                    </div>
+                  }
+                }
+              }
+            }
+            @if (error()) { <p class="erro" role="alert">{{ error() }}</p> }
+          </section>
+        }
         @default {
           <section class="painel jogada">
             @if (r.question; as q) {
-              <app-carta-pergunta [pergunta]="q.text" [resposta]="r.phase === 'revelar' ? correctAnswer() : ''" />
+              <app-carta-pergunta [pergunta]="q.text" [resposta]="r.phase === 'revelar' || r.phase === 'desfecho' ? correctAnswer() : ''" />
 
               <div class="acoes">
                 @switch (r.phase) {
@@ -75,6 +137,14 @@
                           </button>
                         }
                       </div>
+                      @if (hand().length && !r.usedReserve) {
+                        <div class="reservas">
+                          <p class="dica">Trocar esta pergunta por uma carta de reserva:</p>
+                          @for (c of hand(); track c.id) {
+                            <button type="button" class="alvo" [disabled]="busy()" (click)="useReserve($index)">{{ c.text }}</button>
+                          }
+                        </div>
+                      }
                     } @else {
                       <h2>Aguarde</h2>
                       <p><strong>{{ turn()?.nickname }}</strong> está decidindo a aposta…</p>
@@ -115,14 +185,63 @@
                             <span class="resp">
                               {{ res.answers[p.id] === null ? 'Sem resposta' : letters[res.answers[p.id]!] }}
                             </span>
-                            <span class="ganho">{{ res.gains[p.id] ? '+' + res.gains[p.id] : '—' }}</span>
+                            <span class="ganho">{{ gain(res.gains[p.id]) }}</span>
                           </li>
                         }
                       </ul>
                       <p class="veredito" [class.acertou]="res.betWon">
                         <strong>{{ turn()?.nickname }}</strong> apostou <b>{{ res.bet }}</b> e
-                        {{ res.betWon ? 'acertou! +' + res.gains[turn()!.id] + ' casas' : 'errou.' }}
+                        {{ res.betWon ? 'acertou! ' + gain(res.gains[turn()!.id]) + ' casas' : 'errou.' }}
                       </p>
+                      @for (pr of res.predictions; track pr.by) {
+                        <p class="veredito previsao" [class.acertou]="pr.status === 'acertou'">
+                          🔮 {{ name(pr.by) }} previu que {{ name(pr.target) }} erraria:
+                          <b>{{ pr.status === 'cancelada' ? 'cancelada' : pr.status === 'acertou' ? 'acertou! +2' : 'errou. −1' }}</b>
+                        </p>
+                      }
+                      <p class="dica">Próxima etapa em {{ secondsLeft() }}s</p>
+                    }
+                  }
+
+                  @case ('desafio') {
+                    @if (r.challenge; as c) {
+                      <div class="duelo-vs" aria-label="Desafio">
+                        <span><i class="cor" [style.background]="color(c.challengerId)"></i>{{ name(c.challengerId) }}</span>
+                        <b>VS</b>
+                        <span><i class="cor" [style.background]="color(c.targetId)"></i>{{ name(c.targetId) }}</span>
+                      </div>
+                      <div class="tempo" [class.urgente]="secondsLeft() <= 5">{{ secondsLeft() }}s</div>
+                      @if (amTarget() && !answered()) {
+                        <h2>Responda ao desafio!</h2>
+                        <div class="opcoes">
+                          @for (o of q.options; track $index) {
+                            <button type="button" class="opcao" [class.marcada]="selected() === $index" (click)="select($index)">
+                              <b>{{ letters[$index] }}</b> {{ o }}
+                            </button>
+                          }
+                        </div>
+                        <button type="button" class="btn" [disabled]="busy() || selected() === null" (click)="confirmAnswer()">
+                          Confirmar resposta
+                        </button>
+                      } @else {
+                        <p>Aguardando <strong>{{ name(c.targetId) }}</strong> responder…</p>
+                      }
+                    }
+                  }
+
+                  @case ('desfecho') {
+                    @if (r.outcome; as o) {
+                      @if (r.challenge; as c) {
+                        <div class="duelo-vs">
+                          <span><i class="cor" [style.background]="color(c.challengerId)"></i>{{ name(c.challengerId) }} {{ gain(o.gains[c.challengerId]) }}</span>
+                          <b>VS</b>
+                          <span><i class="cor" [style.background]="color(c.targetId)"></i>{{ name(c.targetId) }} {{ gain(o.gains[c.targetId]) }}</span>
+                        </div>
+                        <p class="veredito" [class.acertou]="!o.correct">
+                          {{ name(c.targetId) }}
+                          {{ o.answer === null ? 'não respondeu' : o.correct ? 'acertou' : 'errou' }} o desafio.
+                        </p>
+                      }
                       <p class="dica">Próxima rodada em {{ secondsLeft() }}s</p>
                     }
                   }

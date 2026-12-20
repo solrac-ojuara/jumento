@@ -5,10 +5,12 @@ import { CartaPergunta } from '../../shared/carta-pergunta';
 import { PIN_COLORS, Tabuleiro } from './tabuleiro';
 
 const BETS: { id: Bet; titulo: string; texto: string; premio: number }[] = [
-  { id: 'verde', titulo: 'Verde', texto: 'Todos vão acertar', premio: 4 },
+  { id: 'verde', titulo: 'Verde', texto: 'Todos vão acertar', premio: 3 },
   { id: 'amarela', titulo: 'Amarela', texto: 'Alguns vão acertar', premio: 2 },
-  { id: 'vermelha', titulo: 'Vermelha', texto: 'Ninguém vai acertar', premio: 6 }
+  { id: 'vermelha', titulo: 'Vermelha', texto: 'Ninguém vai acertar', premio: 4 }
 ];
+
+const SPECIAL_TITLES = { desafio: 'Casa de desafio', reserva: 'Casa de reserva', previsao: 'Casa de previsão' } as const;
 
 @Component({
   selector: 'app-partida',
@@ -46,8 +48,19 @@ export class Partida {
   protected readonly answerers = computed(() => this.room().players.filter((p) => p.id !== this.room().turnPlayerId));
   protected readonly correctAnswer = computed(() => {
     const round = this.round();
-    return round?.result && round.question ? round.question.options[round.result.correctIndex] : '';
+    const correct = round?.result?.correctIndex ?? round?.outcome?.correctIndex;
+    return correct !== undefined && round?.question ? round.question.options[correct] : '';
   });
+  protected readonly hand = computed(() => this.rooms.privateState().hand);
+  protected readonly offer = computed(() => this.rooms.privateState().offer);
+  protected readonly specialTitle = computed(() => {
+    const special = this.round()?.special;
+    return special ? SPECIAL_TITLES[special] : '';
+  });
+  protected readonly opponents = computed(() => this.room().players.filter((p) => p.id !== this.rooms.playerId()));
+  protected readonly amTarget = computed(() => this.round()?.challenge?.targetId === this.rooms.playerId());
+  /** Cartas oferecidas na casa de reserva: a escolhida aguarda saber qual da mão descartar. */
+  protected readonly pendingPick = signal<number | null>(null);
 
   constructor() {
     const timer = setInterval(() => this.tick.set(Date.now()), 250);
@@ -81,11 +94,47 @@ export class Partida {
     return index === null ? Promise.resolve() : this.run(() => this.rooms.answer(index));
   }
 
+  protected useReserve(index: number): Promise<void> {
+    return this.run(() => this.rooms.useReserve(index));
+  }
+
+  protected challenge(targetId: string): Promise<void> {
+    return this.run(() => this.rooms.challenge(targetId));
+  }
+
+  protected predict(targetId: string | null): Promise<void> {
+    return this.run(() => this.rooms.predict(targetId));
+  }
+
+  /** Guarda a carta oferecida; com a mão cheia pede antes qual carta guardada descartar. */
+  protected keep(pick: number | null): Promise<void> {
+    if (pick !== null && this.hand().length >= 2 && this.pendingPick() === null) {
+      this.pendingPick.set(pick);
+      return Promise.resolve();
+    }
+    return this.run(() => this.rooms.keepReserve(pick, undefined));
+  }
+
+  protected discard(handIndex: number): Promise<void> {
+    const pick = this.pendingPick();
+    return pick === null ? Promise.resolve() : this.run(() => this.rooms.keepReserve(pick, handIndex));
+  }
+
+  protected inDuel(id: string): boolean {
+    const challenge = this.round()?.challenge;
+    return !!challenge && (challenge.challengerId === id || challenge.targetId === id);
+  }
+
+  protected gain(value: number | undefined): string {
+    return !value ? '—' : value > 0 ? `+${value}` : `−${Math.abs(value)}`;
+  }
+
   private async run(action: () => Promise<void>): Promise<void> {
     this.busy.set(true);
     this.error.set('');
     try {
       await action();
+      this.pendingPick.set(null);
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Não foi possível concluir a ação.');
     } finally {

@@ -1,7 +1,7 @@
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { io, type Socket } from 'socket.io-client';
-import type { Bet, PublicRoom } from './room.models';
+import type { Bet, PrivateState, PublicRoom } from './room.models';
 
 const STORAGE_KEY = 'jumento.room-session';
 
@@ -27,6 +27,8 @@ export class RoomService {
   readonly room = signal<PublicRoom | null>(null);
   readonly playerId = signal<string | null>(null);
   readonly connected = signal(false);
+  /** Cartas de reserva e cartas oferecidas: privadas deste jogador. */
+  readonly privateState = signal<PrivateState>({ hand: [], offer: [] });
 
   readonly me = computed(() => this.room()?.players.find((p) => p.id === this.playerId()) ?? null);
   readonly isHost = computed(() => !!this.room() && this.room()!.hostId === this.playerId());
@@ -71,6 +73,22 @@ export class RoomService {
 
   async answer(index: number): Promise<void> {
     await this.request('turn:answer', { index });
+  }
+
+  async useReserve(index: number): Promise<void> {
+    await this.request('turn:reserve-use', { index });
+  }
+
+  async challenge(targetId: string): Promise<void> {
+    await this.request('special:challenge', { targetId });
+  }
+
+  async keepReserve(pick: number | null, discard?: number): Promise<void> {
+    await this.request('special:reserve', { pick, discard });
+  }
+
+  async predict(targetId: string | null): Promise<void> {
+    await this.request('special:prediction', { targetId });
   }
 
   async leave(): Promise<void> {
@@ -122,6 +140,7 @@ export class RoomService {
     });
     socket.on('disconnect', () => this.connected.set(false));
     socket.on('room:state', (room: PublicRoom) => this.setRoom(room));
+    socket.on('player:private', (state: PrivateState) => this.privateState.set(state));
     this.socket = socket;
     return socket;
   }

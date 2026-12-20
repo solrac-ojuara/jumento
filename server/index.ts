@@ -45,15 +45,12 @@ function schedule(room: Room): void {
 
   let delay: number | null = null;
   let step: () => void = () => undefined;
-  if (round.phase === 'responder' && round.deadline) {
+  if (round.deadline) {
     delay = round.deadline - Date.now();
-    step = () => game.resolve(room);
-  } else if (round.phase === 'revelar' && round.deadline) {
-    delay = round.deadline - Date.now();
-    step = () => game.advance(room);
+    step = () => game.onDeadline(room);
   } else if (!room.players.find((p) => p.id === room.turnPlayerId)?.connected) {
     delay = ABSENT_TURN_MS;
-    step = () => game.advance(room);
+    step = () => game.endTurn(room);
   }
   if (delay === null) return;
 
@@ -73,14 +70,17 @@ function schedule(room: Room): void {
 
 /** Depois de alguém sair/desligar: pode ser que já só falte quem está ausente para fechar a rodada. */
 function afterAbsence(room: Room): void {
-  if (game.canResolve(room)) game.resolve(room);
+  game.finishIfComplete(room);
   update(room);
 }
 
-/** Reagenda os temporizadores e envia o estado a todos. */
+/** Reagenda os temporizadores e envia o estado (e as cartas privadas) a todos. */
 function update(room: Room): void {
   schedule(room);
   broadcast(room);
+  for (const player of room.players) {
+    if (player.socketId) io.to(player.socketId).emit('player:private', game.privateView(room, player));
+  }
 }
 
 function attach(socket: Socket, room: Room, player: Player): void {
@@ -186,7 +186,39 @@ io.on('connection', (socket) => {
   socket.on('turn:answer', (payload: { index?: unknown }, ack) =>
     handle(socket, ack, () => {
       const { room, player } = session(socket);
-      if (game.answer(room, player, payload?.index)) game.resolve(room);
+      game.answer(room, player, payload?.index);
+      update(room);
+    })
+  );
+
+  socket.on('turn:reserve-use', (payload: { index?: unknown }, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = session(socket);
+      game.useReserve(room, player, payload?.index);
+      update(room);
+    })
+  );
+
+  socket.on('special:challenge', (payload: { targetId?: unknown }, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = session(socket);
+      game.chooseChallenge(room, player, payload?.targetId);
+      update(room);
+    })
+  );
+
+  socket.on('special:reserve', (payload: { pick?: unknown; discard?: unknown }, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = session(socket);
+      game.chooseReserve(room, player, payload?.pick, payload?.discard);
+      update(room);
+    })
+  );
+
+  socket.on('special:prediction', (payload: { targetId?: unknown }, ack) =>
+    handle(socket, ack, () => {
+      const { room, player } = session(socket);
+      game.choosePrediction(room, player, payload?.targetId);
       update(room);
     })
   );

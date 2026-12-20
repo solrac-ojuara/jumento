@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { BOARD, BOARD_SIZE, type SquareType } from './board.ts';
 import { newRound, publicRound, type PublicRound, type Round } from './round.ts';
-import { QuestionDeck } from './questions.ts';
+import { QuestionDeck, type Question } from './questions.ts';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 6;
@@ -37,13 +37,19 @@ export interface Room {
   nextLogId: number;
   round: Round | null;
   deck: QuestionDeck | null;
+  /** Cartas de reserva por jogador (privadas). */
+  reserves: Record<string, Question[]>;
+  /** Previsões pendentes: quem previu → quem vai errar. */
+  predictions: Record<string, string>;
+  /** Último jogador desafiado por cada desafiante. */
+  lastChallenged: Record<string, string>;
 }
 
 export interface PublicRoom {
   code: string;
   phase: Room['phase'];
   hostId: string;
-  players: Pick<Player, 'id' | 'nickname' | 'avatar' | 'ready' | 'connected' | 'position'>[];
+  players: (Pick<Player, 'id' | 'nickname' | 'avatar' | 'ready' | 'connected' | 'position'> & { reserveCount: number })[];
   board: SquareType[];
   turnPlayerId: string | null;
   log: LogEntry[];
@@ -77,7 +83,10 @@ export class RoomManager {
       log: [],
       nextLogId: 1,
       round: null,
-      deck: null
+      deck: null,
+      reserves: {},
+      predictions: {},
+      lastChallenged: {}
     };
     this.rooms.set(code, room);
     return { room, player };
@@ -131,6 +140,9 @@ export class RoomManager {
     room.turnPlayerId = first.id;
     room.round = newRound();
     room.deck = null;
+    room.reserves = {};
+    room.predictions = {};
+    room.lastChallenged = {};
     this.addLog(room, `A partida começou! É a vez de ${first.nickname}.`);
   }
 
@@ -209,7 +221,8 @@ export class RoomManager {
         avatar,
         ready,
         connected,
-        position
+        position,
+        reserveCount: room.reserves[id]?.length ?? 0
       })),
       board: BOARD,
       turnPlayerId: room.turnPlayerId,

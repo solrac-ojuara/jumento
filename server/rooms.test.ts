@@ -159,31 +159,31 @@ test('rodada: só o jogador da vez compra e aposta; a resposta fica escondida at
   assert.throws(() => game.answer(room, bettor, 0), GameError);
 });
 
-test('rodada: aposta verde acertada move apostador (+4) e quem acertou (+2)', () => {
+test('rodada: aposta verde acertada move apostador (+3) e quem acertou (+2)', () => {
   const { game, room, bettor, others } = startedGame();
   game.draw(room, bettor);
   game.placeBet(room, bettor, 'verde');
   const correct = room.round!.question!.correctIndex;
-  assert.equal(game.answer(room, others[0], correct), false);
+  game.answer(room, others[0], correct);
+  assert.equal(room.round!.phase, 'responder');
   assert.throws(() => game.answer(room, others[0], correct), GameError);
-  assert.equal(game.answer(room, others[1], correct), true);
-  game.resolve(room);
+  game.answer(room, others[1], correct);
   assert.equal(room.round!.phase, 'revelar');
   assert.equal(room.round!.result!.betWon, true);
-  assert.equal(bettor.position, 4);
+  assert.equal(bettor.position, 3);
   assert.deepEqual(others.map((p) => p.position), [2, 2]);
 });
 
-test('rodada: sem resposta a tempo conta como erro; aposta vermelha ganha 6 e a vez passa', () => {
+test('rodada: sem resposta a tempo conta como erro; aposta vermelha ganha 4 e a vez passa', () => {
   const { game, room, bettor, others } = startedGame();
   game.draw(room, bettor);
   game.placeBet(room, bettor, 'vermelha');
   const wrong = (room.round!.question!.correctIndex + 1) % 4;
   game.answer(room, others[0], wrong);
-  game.resolve(room);
+  game.onDeadline(room);
   assert.equal(room.round!.result!.answers[others[1].id], null);
-  assert.equal(bettor.position, 6);
-  game.advance(room);
+  assert.equal(bettor.position, 4);
+  game.endTurn(room);
   assert.notEqual(room.turnPlayerId, bettor.id);
   assert.equal(room.round!.phase, 'comprar');
 });
@@ -194,7 +194,111 @@ test('rodada: aposta amarela errada não avança o apostador', () => {
   game.placeBet(room, bettor, 'amarela');
   const correct = room.round!.question!.correctIndex;
   for (const p of others) game.answer(room, p, correct);
-  game.resolve(room);
   assert.equal(bettor.position, 0);
   assert.equal(room.round!.result!.betWon, false);
+});
+
+/** Joga uma rodada até à revelação e coloca o apostador numa casa do tipo pedido. */
+function revealedOn(kind: 'desafio' | 'reserva' | 'previsao') {
+  const ctx = startedGame();
+  const { game, room, bettor, others } = ctx;
+  game.draw(room, bettor);
+  game.placeBet(room, bettor, 'amarela');
+  for (const p of others) game.answer(room, p, 0);
+  bettor.position = BOARD.indexOf(kind);
+  game.onDeadline(room);
+  return ctx;
+}
+
+test('casa de desafio: desafiado errar dá +2 ao desafiante; acertar dá +3 ao desafiado e -1 ao desafiante', () => {
+  const { game, room, bettor, others } = revealedOn('desafio');
+  assert.equal(room.round!.phase, 'especial');
+  assert.throws(() => game.chooseChallenge(room, others[0], others[1].id), GameError);
+  game.chooseChallenge(room, bettor, others[0].id);
+  assert.equal(room.round!.phase, 'desafio');
+  assert.throws(() => game.answer(room, others[1], 0), GameError);
+  const start = bettor.position;
+  game.answer(room, others[0], (room.round!.question!.correctIndex + 1) % 4);
+  assert.equal(room.round!.phase, 'desfecho');
+  assert.equal(bettor.position, start + 2);
+
+  const second = revealedOn('desafio');
+  second.game.chooseChallenge(second.room, second.bettor, second.others[0].id);
+  const before = [second.bettor.position, second.others[0].position];
+  second.game.answer(second.room, second.others[0], second.room.round!.question!.correctIndex);
+  assert.equal(second.bettor.position, before[0] - 1);
+  assert.equal(second.others[0].position, before[1] + 3);
+});
+
+test('casa de desafio: não pode desafiar o mesmo jogador duas vezes seguidas e o tempo esgotado conta como erro', () => {
+  const { game, room, bettor, others } = revealedOn('desafio');
+  game.chooseChallenge(room, bettor, others[0].id);
+  game.onDeadline(room);
+  assert.equal(room.round!.outcome!.answer, null);
+  game.onDeadline(room);
+  assert.equal(room.round!.phase, 'comprar');
+
+  // Outra vez a vez do mesmo jogador, de novo numa casa de desafio.
+  room.turnPlayerId = bettor.id;
+  game.draw(room, bettor);
+  game.placeBet(room, bettor, 'amarela');
+  for (const p of others) game.answer(room, p, 0);
+  bettor.position = BOARD.indexOf('desafio');
+  game.onDeadline(room);
+  assert.equal(room.round!.blocked, others[0].id);
+  assert.throws(() => game.chooseChallenge(room, bettor, others[0].id), GameError);
+  game.chooseChallenge(room, bettor, others[1].id);
+  assert.equal(room.round!.phase, 'desafio');
+});
+
+test('casa de reserva: guarda uma carta privada, limite de 2 e uso substitui a pergunta', () => {
+  const { manager, game, room, bettor } = revealedOn('reserva');
+  const offered = game.privateView(room, bettor).offer;
+  assert.equal(offered.length, 2);
+  assert.equal(JSON.stringify(game.privateView(room, bettor)).includes('correctIndex'), false);
+  game.chooseReserve(room, bettor, 1);
+  assert.equal(game.privateView(room, bettor).hand[0].id, offered[1].id);
+  assert.equal(manager.toPublic(room).players.find((p) => p.id === bettor.id)!.reserveCount, 1);
+
+  // Mão cheia: é preciso escolher qual carta descartar.
+  room.reserves[bettor.id].push(room.reserves[bettor.id][0]);
+  room.turnPlayerId = bettor.id;
+  game.draw(room, bettor);
+  const held = room.reserves[bettor.id][0];
+  game.useReserve(room, bettor, 0);
+  assert.equal(room.round!.question!.id, held.id);
+  assert.equal(room.reserves[bettor.id].length, 1);
+  assert.throws(() => game.useReserve(room, bettor, 0), GameError);
+});
+
+test('casa de reserva: com a mão cheia exige descartar uma carta', () => {
+  const { game, room, bettor } = revealedOn('reserva');
+  const [a, b] = room.round!.offer;
+  room.reserves[bettor.id] = [a, b];
+  assert.throws(() => game.chooseReserve(room, bettor, 0), GameError);
+  game.chooseReserve(room, bettor, 0, 1);
+  assert.equal(room.reserves[bettor.id].length, 2);
+});
+
+test('casa de previsão: previsão certa dá +2; sobre o apostador é cancelada', () => {
+  const hit = revealedOn('previsao');
+  hit.game.choosePrediction(hit.room, hit.bettor, hit.others[0].id);
+  const [target, next] = hit.others;
+  hit.room.turnPlayerId = next.id;
+  hit.game.draw(hit.room, next);
+  hit.game.placeBet(hit.room, next, 'vermelha');
+  const wrong = (hit.room.round!.question!.correctIndex + 1) % 4;
+  const before = hit.bettor.position;
+  hit.game.answer(hit.room, hit.bettor, wrong);
+  hit.game.answer(hit.room, target, wrong);
+  assert.equal(hit.room.round!.result!.predictions[0].status, 'acertou');
+  assert.equal(hit.bettor.position, before + 2);
+
+  const skipped = revealedOn('previsao');
+  skipped.game.choosePrediction(skipped.room, skipped.bettor, skipped.others[0].id);
+  skipped.room.turnPlayerId = skipped.others[0].id;
+  skipped.game.draw(skipped.room, skipped.others[0]);
+  skipped.game.placeBet(skipped.room, skipped.others[0], 'verde');
+  skipped.game.onDeadline(skipped.room);
+  assert.equal(skipped.room.round!.result!.predictions[0].status, 'cancelada');
 });
