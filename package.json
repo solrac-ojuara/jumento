@@ -5,6 +5,7 @@
     "ng": "ng",
     "start": "ng serve --proxy-config proxy.conf.json",
     "server": "node --watch server/index.ts",
+    "server:prod": "node server/index.ts",
     "test:server": "node --test server/rooms.test.ts",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",

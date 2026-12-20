@@ -92,7 +92,8 @@ export class RoomService {
   private ensureSocket(): Socket {
     if (!this.isBrowser) throw new Error('Ligação disponível apenas no navegador.');
     if (this.socket) return this.socket;
-    const socket = io({ transports: ['websocket', 'polling'] });
+    const url = (globalThis as { JUMENTO_SERVER_URL?: string }).JUMENTO_SERVER_URL;
+    const socket = io(url || undefined, { transports: ['websocket', 'polling'] });
     socket.on('connect', () => {
       this.connected.set(true);
       // Reconexão automática do socket: recupera o lugar na sala com o token guardado.

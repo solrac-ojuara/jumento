@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: jumento-server
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run server:prod
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      # URL do site no Vercel, sem barra final.
+      - key: CORS_ORIGIN
+        value: https://jumento.vercel.app

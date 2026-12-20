@@ -4,7 +4,7 @@ import { GameError, RoomManager, type Player, type Room } from './rooms.ts';
 import { loadQuestions } from './questions.ts';
 import { BOARD } from './board.ts';
 
-const PORT = Number(process.env['GAME_PORT'] ?? 3000);
+const PORT = Number(process.env['GAME_PORT'] ?? process.env['PORT'] ?? 3000);
 const LOBBY_GRACE_MS = 30_000;
 const GAME_GRACE_MS = 10 * 60_000;
 
