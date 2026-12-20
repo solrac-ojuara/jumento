@@ -127,7 +127,12 @@
                   @case ('apostar') {
                     @if (myTurn()) {
                       <h2>Faça sua aposta</h2>
-                      <p class="dica">Como os adversários vão responder?</p>
+                      <p class="dica">Leia a pergunta e as alternativas: os outros jogadores vão acertar?</p>
+                      <div class="opcoes ver">
+                        @for (o of q.options; track $index) {
+                          <div class="opcao"><b>{{ letters[$index] }}</b> {{ o }}</div>
+                        }
+                      </div>
                       <div class="apostas">
                         @for (b of bets; track b.id) {
                           <button type="button" class="aposta {{ b.id }}" [disabled]="busy()" (click)="placeBet(b.id)">
