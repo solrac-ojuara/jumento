@@ -1,0 +1,79 @@
+<main class="home">
+  <header class="brand">
+    <img class="mascot" src="img/jumento_pateta.png" alt="Mascote do jogo: um jumento sorridente" />
+    <div>
+      <h1>Jogo do <span>Jumento</span></h1>
+      <p class="tagline">O jogo de tabuleiro online de perguntas, apostas e jumentisse</p>
+    </div>
+  </header>
+
+  <div class="cards">
+    <section class="card card-idea" aria-labelledby="idea-title">
+      <h2 id="idea-title">A ideia do jogo</h2>
+      <p>
+        Responda a perguntas de conhecimentos gerais, aposte na capacidade dos adversários e
+        percorra o tabuleiro de 40 casas. Quem chegar primeiro ao final vence!
+      </p>
+      <ul class="pillars">
+        <li><strong>Conhecimento</strong> perguntas de conhecimentos gerais ou não</li>
+        <li><strong>Estratégia</strong> Aposte nos jumentos da partida</li>
+        <li><strong>Competição</strong> desafios, estratégias e um pouco de burrice</li>
+      </ul>
+    </section>
+
+    <section class="card card-play" aria-labelledby="play-title">
+      <h2 id="play-title">Jogar online</h2>
+      <div class="how">
+        <h3>Como jogar:</h3>
+        <ol>
+          @for (step of steps; track $index) {
+            <li>{{ step }}</li>
+          }
+        </ol>
+      </div>
+
+      <form (ngSubmit)="createRoom()" novalidate>
+        <label for="nickname">Digite o seu nickname</label>
+        <input
+          id="nickname"
+          name="nickname"
+          type="text"
+          maxlength="16"
+          autocomplete="nickname"
+          placeholder="Ex.: Jumentão"
+          [ngModel]="nickname()"
+          (ngModelChange)="nickname.set($event)"
+          [attr.aria-invalid]="submitted() && !nicknameValid()"
+        />
+        @if (submitted() && !nicknameValid()) {
+          <p class="error" role="alert">O nickname deve ter entre 2 e 16 caracteres.</p>
+        }
+
+        <button type="submit" class="btn btn-primary">Criar sala</button>
+
+        <div class="divider"><span>ou</span></div>
+
+        <label for="code">Código da sala</label>
+        <div class="join">
+          <input
+            id="code"
+            name="code"
+            type="text"
+            maxlength="6"
+            autocomplete="off"
+            placeholder="ABCDE"
+            [ngModel]="roomCode()"
+            (ngModelChange)="onCodeInput($event)"
+            [attr.aria-invalid]="submitted() && roomCode() !== '' && !codeValid()"
+          />
+          <button type="button" class="btn btn-secondary" (click)="joinRoom()">
+            Entrar numa sala
+          </button>
+        </div>
+        @if (submitted() && roomCode() !== '' && !codeValid()) {
+          <p class="error" role="alert">O código deve ter 4 a 6 letras ou números.</p>
+        }
+      </form>
+    </section>
+  </div>
+</main>

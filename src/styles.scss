@@ -1,1 +1,20 @@
-/* You can add global styles to this file, and also import other style files */
+/* Global styles */
+// Base fluida: todos os tamanhos em rem escalam com a altura da janela.
+html {
+  --font-title: 'Fredoka', 'Segoe UI', system-ui, sans-serif;
+  font-size: clamp(10px, min(2.2vh, 1.55vw), 22px);
+}
+
+@media (max-width: 760px) {
+  html {
+    font-size: clamp(11px, 1.75vh, 17px);
+  }
+}
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+}
