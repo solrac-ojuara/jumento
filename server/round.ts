@@ -60,6 +60,10 @@ export interface Round {
   /** Cartas sorteadas na casa de reserva; só o apostador as vê. */
   offer: Question[];
   usedReserve: boolean;
+  /** Jogador que está a resolver a casa especial atual. */
+  actorId: string | null;
+  /** Casas especiais por resolver, na ordem de chegada (só servidor). */
+  pending: { id: string; kind: SpecialKind }[];
 }
 
 export function newRound(): Round {
@@ -75,7 +79,9 @@ export function newRound(): Round {
     outcome: null,
     blocked: null,
     offer: [],
-    usedReserve: false
+    usedReserve: false,
+    actorId: null,
+    pending: []
   };
 }
 
@@ -92,7 +98,8 @@ export function publicRound(round: Round | null) {
     challenge: round.challenge,
     outcome: round.outcome,
     blocked: round.blocked,
-    usedReserve: round.usedReserve
+    usedReserve: round.usedReserve,
+    actorId: round.actorId
   };
 }
 

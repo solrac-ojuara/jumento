@@ -59,8 +59,8 @@
         @case ('especial') {
           <section class="painel especial" role="dialog" aria-live="assertive">
             <h2>{{ specialTitle() }}!</h2>
-            @if (!myTurn()) {
-              <p><strong>{{ turn()?.nickname }}</strong> está decidindo…</p>
+            @if (!amActor()) {
+              <p><strong>{{ actor()?.nickname }}</strong> está decidindo…</p>
               <div class="tempo" [class.urgente]="secondsLeft() <= 5">{{ secondsLeft() }}s</div>
             } @else {
               <div class="tempo" [class.urgente]="secondsLeft() <= 5">{{ secondsLeft() }}s</div>

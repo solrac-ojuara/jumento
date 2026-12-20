@@ -198,17 +198,41 @@ test('rodada: aposta amarela errada não avança o apostador', () => {
   assert.equal(room.round!.result!.betWon, false);
 });
 
-/** Joga uma rodada até à revelação e coloca o apostador numa casa do tipo pedido. */
+/** Joga uma rodada até à revelação com o apostador a chegar (com +3) à casa do tipo pedido. */
 function revealedOn(kind: 'desafio' | 'reserva' | 'previsao') {
   const ctx = startedGame();
-  const { game, room, bettor, others } = ctx;
-  game.draw(room, bettor);
-  game.placeBet(room, bettor, 'amarela');
-  for (const p of others) game.answer(room, p, 0);
-  bettor.position = BOARD.indexOf(kind);
-  game.onDeadline(room);
+  playToReveal(ctx, kind);
   return ctx;
 }
+
+function playToReveal(ctx: ReturnType<typeof startedGame>, kind: 'desafio' | 'reserva' | 'previsao') {
+  const { game, room, bettor, others } = ctx;
+  game.draw(room, bettor);
+  game.placeBet(room, bettor, 'verde');
+  bettor.position = BOARD.indexOf(kind) - 3;
+  for (const p of others) game.answer(room, p, room.round!.question!.correctIndex);
+  game.onDeadline(room);
+}
+
+test('casas especiais: quem chega a uma casa especial ativa o efeito, por ordem de chegada', () => {
+  const { game, room, bettor, others } = startedGame(3);
+  game.draw(room, bettor);
+  game.placeBet(room, bettor, 'verde');
+  others[0].position = BOARD.indexOf('previsao') - 2;
+  others[1].position = BOARD.indexOf('reserva') - 2;
+  const correct = room.round!.question!.correctIndex;
+  game.answer(room, others[1], correct);
+  game.answer(room, others[0], correct);
+  game.onDeadline(room);
+  assert.equal(room.round!.special, 'reserva');
+  assert.equal(room.round!.actorId, others[1].id);
+  assert.throws(() => game.chooseReserve(room, bettor, null), GameError);
+  game.chooseReserve(room, others[1], null);
+  assert.equal(room.round!.special, 'previsao');
+  assert.equal(room.round!.actorId, others[0].id);
+  game.choosePrediction(room, others[0], null);
+  assert.equal(room.round!.phase, 'comprar');
+});
 
 test('casa de desafio: desafiado errar dá +2 ao desafiante; acertar dá +3 ao desafiado e -1 ao desafiante', () => {
   const { game, room, bettor, others } = revealedOn('desafio');
@@ -241,9 +265,10 @@ test('casa de desafio: não pode desafiar o mesmo jogador duas vezes seguidas e 
   // Outra vez a vez do mesmo jogador, de novo numa casa de desafio.
   room.turnPlayerId = bettor.id;
   game.draw(room, bettor);
-  game.placeBet(room, bettor, 'amarela');
-  for (const p of others) game.answer(room, p, 0);
-  bettor.position = BOARD.indexOf('desafio');
+  game.placeBet(room, bettor, 'verde');
+  bettor.position = BOARD.indexOf('desafio') - 3;
+  for (const p of others) p.position = 0;
+  for (const p of others) game.answer(room, p, room.round!.question!.correctIndex);
   game.onDeadline(room);
   assert.equal(room.round!.blocked, others[0].id);
   assert.throws(() => game.chooseChallenge(room, bettor, others[0].id), GameError);

@@ -29,7 +29,7 @@ const SPECIAL_LABEL: Record<SpecialKind, string> = {
 
 /**
  * Ciclo de uma rodada: comprar → apostar → responder → revelar → (casa especial) → próxima vez.
- * Só a posição final da aposta principal ativa uma casa especial; os efeitos dos especiais não ativam outras.
+ * Quem avança para uma casa especial ativa o efeito automaticamente, por ordem de chegada; os efeitos não encadeiam.
  */
 export class Game {
   private readonly manager: RoomManager;
@@ -138,6 +138,16 @@ export class Game {
     for (const p of room.players) {
       if (gains[p.id]) this.manager.moveTo(p, p.position + gains[p.id]);
     }
+    // Quem avançou para uma casa especial ativa o efeito, por ordem de chegada (quem respondeu primeiro, depois o apostador).
+    const answeredOrder = Object.keys(round.answers);
+    const arrival = [...room.players]
+      .filter((p) => gains[p.id] > 0)
+      .sort((a, b) => this.arrivalRank(a, bettor, answeredOrder) - this.arrivalRank(b, bettor, answeredOrder));
+    round.pending = [];
+    for (const p of arrival) {
+      const kind = this.squareKind(room, p);
+      if (kind) round.pending.push({ id: p.id, kind });
+    }
 
     const gainers = answerers.filter((p) => gains[p.id] > 0).map((p) => p.nickname);
     this.manager.addLog(room, `Resposta correta: ${question.options[question.correctIndex]}.`);
@@ -183,8 +193,11 @@ export class Game {
         this.afterReveal(room, now);
         break;
       case 'especial':
-        this.manager.addLog(room, `${this.bettor(room).nickname} deixou o tempo esgotar.`);
-        this.endTurn(room);
+        this.manager.addLog(room, `${this.name(room, round.actorId ?? '')} deixou o tempo esgotar.`);
+        this.afterSpecial(room, now);
+        break;
+      case 'desfecho':
+        this.afterSpecial(room, now);
         break;
       default:
         this.endTurn(room);
@@ -248,7 +261,7 @@ export class Game {
     const hand = this.hand(room, player);
     if (pick === null || pick === undefined) {
       this.manager.addLog(room, `${player.nickname} não guardou nenhuma carta.`);
-      return this.endTurn(room);
+      return this.afterSpecial(room);
     }
     if (pick !== 0 && pick !== 1) throw new GameError('Carta inválida.');
     if (hand.length >= MAX_RESERVE) {
@@ -257,7 +270,7 @@ export class Game {
     }
     hand.push(round.offer[pick]);
     this.manager.addLog(room, `${player.nickname} guardou uma carta de reserva.`);
-    this.endTurn(room);
+    this.afterSpecial(room);
   }
 
   /** Previsão: aponta um adversário que vai errar a próxima pergunta (ou passa). */
@@ -265,13 +278,13 @@ export class Game {
     this.specialRound(room, player, 'previsao');
     if (targetId === null || targetId === undefined) {
       this.manager.addLog(room, `${player.nickname} não fez previsão.`);
-      return this.endTurn(room);
+      return this.afterSpecial(room);
     }
     const target = room.players.find((p) => p.id === targetId && p.id !== player.id);
     if (!target) throw new GameError('Escolha um adversário.');
     room.predictions[player.id] = target.id;
     this.manager.addLog(room, `${player.nickname} previu que ${target.nickname} vai errar a próxima pergunta.`);
-    this.endTurn(room);
+    this.afterSpecial(room);
   }
 
   /** Cartas privadas do jogador e, se for o caso, as cartas oferecidas na casa de reserva. */
@@ -281,7 +294,7 @@ export class Game {
       room.phase === 'playing' &&
       round?.phase === 'especial' &&
       round.special === 'reserva' &&
-      room.turnPlayerId === player.id;
+      round.actorId === player.id;
     return {
       hand: this.hand(room, player).map(toPublicQuestion),
       offer: offering ? round.offer.map(toPublicQuestion) : []
@@ -291,25 +304,48 @@ export class Game {
   // --- Internos ---
 
   private afterReveal(room: Room, now: number): void {
-    const bettor = this.bettor(room);
-    const kind = this.squareKind(room, bettor);
-    if (!kind || !bettor.connected) return this.endTurn(room);
+    this.nextSpecial(room, room.round?.pending ?? [], now);
+  }
 
-    const round = newRound();
-    round.phase = 'especial';
-    round.special = kind;
-    round.deadline = now + SPECIAL_TIME_MS;
-    if (kind === 'desafio') {
-      round.blocked = room.lastChallenged[bettor.id] ?? null;
-      const eligible = room.players.filter((p) => p.id !== bettor.id && p.connected && p.id !== round.blocked);
-      if (!eligible.length) {
-        this.manager.addLog(room, `${bettor.nickname} caiu numa casa de desafio, mas não há quem desafiar.`);
-        return this.endTurn(room);
+  private afterSpecial(room: Room, now = Date.now()): void {
+    this.nextSpecial(room, room.round?.pending ?? [], now);
+  }
+
+  /** Abre a próxima casa especial da fila (a primeira válida) ou passa a vez. */
+  private nextSpecial(room: Room, queue: Round['pending'], now: number): void {
+    const rest = [...queue];
+    while (rest.length) {
+      const { id, kind } = rest.shift()!;
+      const actor = room.players.find((p) => p.id === id);
+      if (!actor?.connected) continue;
+
+      const round = newRound();
+      round.phase = 'especial';
+      round.special = kind;
+      round.actorId = actor.id;
+      round.pending = rest;
+      round.deadline = now + SPECIAL_TIME_MS;
+      if (kind === 'desafio') {
+        round.blocked = room.lastChallenged[actor.id] ?? null;
+        const eligible = room.players.filter((p) => p.id !== actor.id && p.connected && p.id !== round.blocked);
+        if (!eligible.length) {
+          this.manager.addLog(room, `${actor.nickname} caiu numa casa de desafio, mas não há quem desafiar.`);
+          continue;
+        }
       }
+      if (kind === 'reserva') round.offer = [this.drawQuestion(room), this.drawQuestion(room)];
+      room.round = round;
+      this.manager.addLog(room, `${actor.nickname} caiu numa casa de ${SPECIAL_LABEL[kind]}!`);
+      return;
     }
-    if (kind === 'reserva') round.offer = [this.drawQuestion(room), this.drawQuestion(room)];
-    room.round = round;
-    this.manager.addLog(room, `${bettor.nickname} caiu numa casa de ${SPECIAL_LABEL[kind]}!`);
+    this.endTurn(room);
+  }
+
+  /** Menor = chegou primeiro: quem respondeu antes, depois o apostador, depois os restantes. */
+  private arrivalRank(player: Player, bettor: Player, answeredOrder: string[]): number {
+    const i = answeredOrder.indexOf(player.id);
+    if (i >= 0) return i;
+    return player.id === bettor.id ? answeredOrder.length : answeredOrder.length + 1;
   }
 
   private squareKind(room: Room, player: Player): SpecialKind | null {
@@ -356,7 +392,7 @@ export class Game {
 
   private specialRound(room: Room, player: Player, kind: SpecialKind): Round {
     const round = this.activeRound(room, 'especial');
-    this.assertTurn(room, player);
+    if (round.actorId !== player.id) throw new GameError('Não é a sua casa especial.');
     if (round.special !== kind) throw new GameError('Essa ação não está disponível agora.');
     return round;
   }

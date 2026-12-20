@@ -35,6 +35,9 @@ export class Partida {
   /** Mais recentes primeiro. */
   protected readonly log = computed(() => [...this.room().log].reverse().slice(0, 12));
   protected readonly myTurn = computed(() => this.turn()?.id === this.rooms.playerId());
+  /** Quem resolve a casa especial atual (não é necessariamente o jogador da vez). */
+  protected readonly actor = computed(() => this.room().players.find((p) => p.id === this.round()?.actorId) ?? null);
+  protected readonly amActor = computed(() => this.actor()?.id === this.rooms.playerId());
   protected readonly answered = computed(() => this.round()?.answered.includes(this.rooms.playerId() ?? '') ?? false);
   protected readonly selected = computed(() => {
     const choice = this.choice();

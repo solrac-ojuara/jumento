@@ -152,9 +152,9 @@ O apostador recebe o movimento correspondente à aposta, caso tenha acertado.
 
 Animar os peões avançando pelo tabuleiro.
 
-Depois de todos os movimentos terminarem, verificar se o apostador caiu numa casa especial.
+Depois de todos os movimentos terminarem, verificar quais jogadores avançaram para uma casa especial.
 
-Apenas a posição final do apostador, resultante da aposta principal, ativa uma casa especial.
+Qualquer jogador que avance para uma casa especial ativa o efeito automaticamente. Se vários chegarem na mesma rodada, os efeitos são resolvidos por ordem de chegada (quem respondeu primeiro; depois o apostador).
 
 Os movimentos adicionais provocados por efeitos especiais não ativam outras casas especiais.
 

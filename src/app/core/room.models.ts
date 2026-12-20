@@ -61,6 +61,7 @@ export interface PublicRound {
   outcome: ChallengeOutcome | null;
   blocked: string | null;
   usedReserve: boolean;
+  actorId: string | null;
 }
 
 /** Dados que só o próprio jogador recebe. */
